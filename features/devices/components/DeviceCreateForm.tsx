@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { SearchableSelect } from '@/components/ui/searchable-select'
-import { createDevice, listHardware } from '@/features/devices/api'
+import { createDevice, updateDevice, listHardware } from '@/features/devices/api'
 import { cn } from '@/lib/utils'
 import type { Device } from '@/types/api'
 import { listOrganizations } from '@/features/organizations/api'
@@ -95,6 +95,8 @@ export type CreateDeviceForm = z.infer<typeof createDeviceSchema>
 // ─── Component ────────────────────────────────────────────────────────────────
 
 interface DeviceCreateFormProps {
+  /** Edit mode: pre-fills the form from this device and saves with an update. */
+  device?: Device
   onSuccess: (device: Device) => void
   onCancel: () => void
   /** Fixes the IMEI (e.g. one the admin already typed elsewhere). */
@@ -109,10 +111,14 @@ interface DeviceCreateFormProps {
 }
 
 export function DeviceCreateForm({
-  onSuccess, onCancel, imei, organization, submitLabel = 'Create Device', cancelLabel = 'Cancel', busy = false, className = 'px-5',
+  device, onSuccess, onCancel, imei, organization, submitLabel = 'Create Device', cancelLabel = 'Cancel', busy = false, className = 'px-5',
 }: DeviceCreateFormProps) {
   const qc = useQueryClient()
   const prevDialRef = useRef<string>('')
+  const isEdit = !!device
+  // A vehicle references its tracker by IMEI, so the API refuses to change the
+  // IMEI or organization while the device is on a vehicle.
+  const onVehicle = !!device?.vehicle
 
   const { data: hardwareList } = useQuery({
     queryKey: ['hardware-list'],
@@ -124,7 +130,7 @@ export function DeviceCreateForm({
     queryKey: ['orgs-dropdown'],
     queryFn: () => listOrganizations({ per_page: 100 }),
     staleTime: 120_000,
-    enabled: !organization,
+    enabled: !organization && !onVehicle,
   })
 
   const hardwareOptions = (hardwareList?.data ?? []).map((h) => ({ value: String(h.id), label: h.name }))
@@ -132,7 +138,15 @@ export function DeviceCreateForm({
 
   const { register, handleSubmit, setValue, getValues, control, formState: { errors } } = useForm<CreateDeviceForm>({
     resolver: zodResolver(createDeviceSchema),
-    defaultValues: { device_id: imei ?? '', organization_id: organization ? String(organization.id) : '' },
+    defaultValues: device
+      ? {
+          device_id:       device.device_id,
+          hardware_id:     device.hardware ? String(device.hardware.id) : '',
+          phone_number:    device.phone_number ?? '',
+          country:         device.country ?? '',
+          organization_id: device.organization ? String(device.organization.id) : '',
+        }
+      : { device_id: imei ?? '', organization_id: organization ? String(organization.id) : '' },
   })
   const selectedHardware = useWatch({ control, name: 'hardware_id' }) ?? ''
   const selectedCountry = useWatch({ control, name: 'country' }) ?? ''
@@ -154,22 +168,24 @@ export function DeviceCreateForm({
   }
 
   const mutation = useMutation({
-    mutationFn: (values: CreateDeviceForm) =>
-      createDevice({
+    mutationFn: (values: CreateDeviceForm) => {
+      const payload = {
         imei:            values.device_id,
         hardware_id:     values.hardware_id,
         phone_number:    values.phone_number,
         country:         values.country,
         organization_id: values.organization_id,
-      }),
-    onSuccess: (device, values) => {
-      toast.success('Device created successfully')
+      }
+      return device ? updateDevice(device.id, payload) : createDevice(payload)
+    },
+    onSuccess: (saved, values) => {
+      toast.success(isEdit ? 'Device updated' : 'Device created successfully')
       qc.invalidateQueries({ queryKey: ['devices'] })
-      onSuccess({ ...device, device_id: device.device_id || values.device_id })
+      onSuccess({ ...saved, device_id: saved.device_id || values.device_id })
     },
     onError: (err: unknown) => {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
-      toast.error(msg ?? 'Failed to create device')
+      toast.error(msg ?? (isEdit ? 'Failed to update device' : 'Failed to create device'))
     },
   })
 
@@ -177,7 +193,8 @@ export function DeviceCreateForm({
     <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className={cn('space-y-4', className)}>
       <div className="space-y-1.5">
         <Label>IMEI / Device ID *</Label>
-        <Input {...register('device_id')} placeholder="e.g. 356938035643809" className={cn('font-mono', imei && 'bg-muted text-muted-foreground')} readOnly={!!imei} />
+        <Input {...register('device_id')} placeholder="e.g. 356938035643809" className={cn('font-mono', (imei || onVehicle) && 'bg-muted text-muted-foreground')} readOnly={!!imei || onVehicle} />
+        {onVehicle && <p className="text-xs text-muted-foreground">Unassign this device from its vehicle to change the IMEI.</p>}
         {errors.device_id && <p className="text-xs text-destructive">{errors.device_id.message}</p>}
       </div>
 
@@ -213,7 +230,7 @@ export function DeviceCreateForm({
 
       <div className="space-y-1.5">
         <Label>Organization{organization ? '' : ' *'}</Label>
-        {organization ? <Input value={organization.name} disabled readOnly /> : (
+        {organization || (onVehicle && device?.organization) ? <Input value={organization?.name ?? device?.organization?.name ?? ''} disabled readOnly /> : (
           <SearchableSelect
             options={orgOptions}
             value={selectedOrganization}
@@ -227,7 +244,7 @@ export function DeviceCreateForm({
 
       <div className="flex gap-2 pt-2">
         <Button type="submit" disabled={mutation.isPending || busy} className="flex-1">
-          {mutation.isPending ? 'Creating…' : busy ? 'Assigning…' : submitLabel}
+          {mutation.isPending ? (isEdit ? 'Saving…' : 'Creating…') : busy ? 'Assigning…' : isEdit && submitLabel === 'Create Device' ? 'Save Changes' : submitLabel}
         </Button>
         <Button type="button" variant="outline" onClick={onCancel} disabled={mutation.isPending || busy}>{cancelLabel}</Button>
       </div>

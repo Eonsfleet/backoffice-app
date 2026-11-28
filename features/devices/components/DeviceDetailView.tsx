@@ -9,7 +9,7 @@ import { format, formatDistanceToNow } from 'date-fns'
 import {
   Cpu, ArrowLeft, Wifi, WifiOff, CircleDashed,
   Building2, Car, Fingerprint, Layers, Radio,
-  Calendar, Clock, PowerOff, Loader2,
+  Calendar, Clock, PowerOff, Loader2, Pencil,
 } from 'lucide-react'
 
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -20,6 +20,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
+import { SlideOver } from '@/components/shared/SlideOver'
+import { DeviceCreateForm } from '@/features/devices/components/DeviceCreateForm'
 import { getDevice, deactivateDevice } from '@/features/devices/api'
 import type { Device } from '@/types/api'
 
@@ -56,6 +58,7 @@ export function DeviceDetailView({ id }: { id: string }) {
   const router = useRouter()
   const qc = useQueryClient()
   const [deactivateOpen, setDeactivateOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
 
   const { data: device, isLoading } = useQuery({
     queryKey: ['device', id],
@@ -111,6 +114,10 @@ export function DeviceDetailView({ id }: { id: string }) {
           icon={Cpu}
           className="pb-0"
           actions={
+            <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} disabled={!canManage}>
+              <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit
+            </Button>
             <Button
               variant="destructive"
               size="sm"
@@ -123,6 +130,7 @@ export function DeviceDetailView({ id }: { id: string }) {
               }
               Deactivate
             </Button>
+            </div>
           }
         />
       </div>
@@ -250,6 +258,16 @@ export function DeviceDetailView({ id }: { id: string }) {
           </Card>
         </div>
       </div>
+
+      <SlideOver open={editOpen} onOpenChange={setEditOpen} title="Edit Device" description="Update this device's hardware model, SIM, country or organization.">
+        {editOpen && (
+          <DeviceCreateForm
+            device={device}
+            onSuccess={() => { setEditOpen(false); qc.invalidateQueries({ queryKey: ['device', id] }) }}
+            onCancel={() => setEditOpen(false)}
+          />
+        )}
+      </SlideOver>
 
       <ConfirmDialog
         open={canManage && deactivateOpen}

@@ -91,6 +91,7 @@ function DevicesTab() {
   const debouncedSearch = useDebounce(search, 300)
   const [createOpen, setCreateOpen]             = useState(false)
   const [importOpen, setImportOpen]             = useState(false)
+  const [editDeviceTarget, setEditDeviceTarget] = useState<Device | null>(null)
   const [deactivateTarget, setDeactivateTarget] = useState<Device | null>(null)
   const [deleteDeviceTarget, setDeleteDeviceTarget] = useState<Device | null>(null)
   const [exporting, setExporting]               = useState(false)
@@ -252,6 +253,9 @@ function DevicesTab() {
               <DropdownMenuItem onClick={() => router.push(`/devices/${d.id}`)}>
                 <Eye className="mr-2 h-4 w-4" /> View Details
               </DropdownMenuItem>
+              <DropdownMenuItem disabled={!canManage} onClick={() => setEditDeviceTarget(d)}>
+                <Pencil className="mr-2 h-4 w-4" /> Edit
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="text-destructive focus:text-destructive"
@@ -328,6 +332,22 @@ function DevicesTab() {
 
       <SlideOver open={createOpen} onOpenChange={setCreateOpen} title="Add Device" description="Register a new GPS tracking device.">
         <DeviceCreateForm onSuccess={() => setCreateOpen(false)} onCancel={() => setCreateOpen(false)} />
+      </SlideOver>
+
+      <SlideOver
+        open={!!editDeviceTarget}
+        onOpenChange={(o) => !o && setEditDeviceTarget(null)}
+        title="Edit Device"
+        description="Update this device's hardware model, SIM, country or organization."
+      >
+        {editDeviceTarget && (
+          <DeviceCreateForm
+            key={editDeviceTarget.id}
+            device={editDeviceTarget}
+            onSuccess={() => setEditDeviceTarget(null)}
+            onCancel={() => setEditDeviceTarget(null)}
+          />
+        )}
       </SlideOver>
 
       <SlideOver open={importOpen} onOpenChange={setImportOpen} title="Import Devices" description="Upload a CSV or Excel file to bulk-add devices. Select the organization first, then upload.">
