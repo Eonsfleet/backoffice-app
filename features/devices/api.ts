@@ -95,6 +95,11 @@ export const createDevice = async (payload: DevicePayload): Promise<Device> => {
   return normalizeDevice(data.data)
 }
 
+export const updateDevice = async (id: string | number, payload: Partial<DevicePayload>): Promise<Device> => {
+  const { data } = await api.put(`/admin/devices/${id}`, payload)
+  return normalizeDevice(data.data)
+}
+
 export const deactivateDevice = async (id: string | number): Promise<void> => {
   await api.post(`/admin/devices/${id}/deactivate`)
 }
