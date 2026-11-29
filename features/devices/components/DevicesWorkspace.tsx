@@ -875,6 +875,7 @@ function ApnTab() {
 
 export default function DevicesPage() {
   const canManage = useAuthStore(s => s.user?.role === 'super_admin')
+  const requestedTab = useSearchParams().get('tab')
   return (
     <div className="space-y-6">
       <PageHeader
@@ -883,7 +884,7 @@ export default function DevicesPage() {
         icon={Cpu}
       />
 
-      <Tabs defaultValue="devices">
+      <Tabs defaultValue={requestedTab === 'connectivity' ? 'connectivity' : 'devices'}>
         <TabsList className="w-full justify-start border-b rounded-none bg-transparent p-0 h-auto">
           <TabsTrigger
             value="devices"

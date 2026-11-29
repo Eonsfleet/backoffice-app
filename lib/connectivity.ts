@@ -82,3 +82,19 @@ export function apiErrorMessage(err: unknown, fallback: string): string {
   const first = data?.errors ? Object.values(data.errors).flat()[0] : undefined
   return first ?? data?.message ?? fallback
 }
+
+export type ConnectivityCounts = Record<ConnectivityStateKey, number>
+
+/** Returns null when the API did not send per-state counts, so callers fall back to the old numbers. */
+export function normalizeConnectivityCounts(raw: unknown): ConnectivityCounts | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const out = {} as ConnectivityCounts
+  let any = false
+  for (const key of CONNECTIVITY_STATES) {
+    const n = Number(r[key])
+    if (r[key] != null && Number.isFinite(n)) any = true
+    out[key] = Number.isFinite(n) ? n : 0
+  }
+  return any ? out : null
+}
