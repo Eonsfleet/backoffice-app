@@ -44,6 +44,7 @@ import {
   type OrgActivityEntry,
 } from '@/features/organizations/api'
 import { listPlans, changeOrganizationPlan, assignOrganizationPlan } from '@/features/subscriptions/api'
+import { OrgConnectivityPanel } from '@/features/connectivity/components/OrgConnectivityPanel'
 import { OrgPerformanceTab } from '@/features/organizations/components/OrgPerformanceTab'
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -555,6 +556,7 @@ export function OrgDetailView({ id }: { id: string }) {
           {canAudit && <TabsTrigger value="activity">Audit activity</TabsTrigger>}
           {superAdmin && <TabsTrigger value="users">Users</TabsTrigger>}
           {superAdmin && <TabsTrigger value="vehicles">Vehicles</TabsTrigger>}
+          {canDevices && <TabsTrigger value="connectivity">Connectivity</TabsTrigger>}
           {canDevices && <TabsTrigger value="devices">Devices</TabsTrigger>}
         </TabsList>
 
@@ -717,6 +719,7 @@ export function OrgDetailView({ id }: { id: string }) {
         </TabsContent>}
         {superAdmin && <TabsContent value="users" className="mt-4"><OrgRelations organizationId={org.id} kind="users" /></TabsContent>}
         {superAdmin && <TabsContent value="vehicles" className="mt-4"><OrgRelations organizationId={org.id} organizationIdentifier={org.identifier} kind="vehicles" /></TabsContent>}
+        {canDevices && <TabsContent value="connectivity" className="mt-4"><OrgConnectivityPanel identifier={org.identifier ?? org.id} /></TabsContent>}
         {canDevices && <TabsContent value="devices" className="mt-4"><OrgRelations organizationId={org.id} kind="devices" /></TabsContent>}
         </Tabs>
 
