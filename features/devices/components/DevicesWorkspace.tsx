@@ -21,6 +21,8 @@ import { PageHeader }    from '@/components/shared/PageHeader'
 import { DataTable }     from '@/components/shared/DataTable'
 import { BulkRecordsTable } from '@/components/shared/BulkRecordsTable'
 import { bulkDeleteDevices } from '@/features/devices/api'
+import Link from 'next/link'
+import { ConnectivityBadge, ConnectivityLastSeen } from '@/components/shared/ConnectivityBadge'
 import { StatusBadge }   from '@/components/shared/StatusBadge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { SlideOver }     from '@/components/shared/SlideOver'
@@ -70,11 +72,24 @@ const DEVICE_EXPORT_STATUS_OPTIONS = [
   { value: 'unassigned',  label: 'Unassigned' },
 ]
 
+const CONNECTIVITY_FILTER_OPTIONS = [
+  { value: 'all',           label: 'Any connectivity' },
+  { value: 'signal_lost',   label: 'Signal lost' },
+  { value: 'offline',       label: 'Offline (state)' },
+  { value: 'dormant',       label: 'Dormant' },
+  { value: 'not_connected', label: 'Not yet connected' },
+]
+
 const PER_PAGE = 15
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function StatusIcon({ status }: { status: Device['status'] }) {
+function StatusIcon({ status, connectivity }: { status: Device['status']; connectivity?: Device['connectivity'] }) {
+  const state = connectivity?.state
+  if (state === 'signal_lost') return <WifiOff className="h-3.5 w-3.5 text-amber-500" />
+  if (state === 'offline')     return <WifiOff className="h-3.5 w-3.5 text-red-500" />
+  if (state === 'dormant')     return <WifiOff className="h-3.5 w-3.5 text-muted-foreground" />
+  if (state === 'online' || state === 'delayed') return <Wifi className="h-3.5 w-3.5 text-emerald-500" />
   if (status === 'online')  return <Wifi className="h-3.5 w-3.5 text-emerald-500" />
   if (status === 'offline') return <WifiOff className="h-3.5 w-3.5 text-muted-foreground" />
   return <CircleDashed className="h-3.5 w-3.5 text-blue-500" />
@@ -89,6 +104,7 @@ function DevicesTab() {
 
   const { search, status, page, setSearch, setStatus, setPage } = useUrlListState()
   const debouncedSearch = useDebounce(search, 300)
+  const [connectivityFilter, setConnectivityFilter] = useState('all')
   const [createOpen, setCreateOpen]             = useState(false)
   const [importOpen, setImportOpen]             = useState(false)
   const [editDeviceTarget, setEditDeviceTarget] = useState<Device | null>(null)
@@ -167,7 +183,7 @@ function DevicesTab() {
         return (
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted">
-              <StatusIcon status={d.status} />
+              <StatusIcon status={d.status} connectivity={d.connectivity} />
             </div>
             <div className="min-w-0">
               <p className="truncate font-mono text-sm font-medium text-foreground">{d.device_id}</p>
@@ -192,19 +208,9 @@ function DevicesTab() {
     {
       id: 'connectivity',
       header: 'Connectivity',
-      cell: ({ row }) => {
-        const online = row.original.is_online
-        if (online === undefined || online === null) return <span className="text-xs text-muted-foreground">—</span>
-        return online ? (
-          <Badge variant="outline" className="gap-1 text-emerald-600 border-emerald-200 bg-emerald-50">
-            <Wifi className="h-3 w-3" /> Online
-          </Badge>
-        ) : (
-          <Badge variant="outline" className="gap-1 text-muted-foreground">
-            <WifiOff className="h-3 w-3" /> Offline
-          </Badge>
-        )
-      },
+      cell: ({ row }) => (
+        <ConnectivityBadge connectivity={row.original.connectivity} fallback={{ is_online: row.original.is_online }} showDuration />
+      ),
     },
     {
       id: 'organization',
@@ -228,10 +234,13 @@ function DevicesTab() {
       id: 'last_seen',
       header: 'Last Seen',
       cell: ({ row }) => {
-        const ls = row.original.last_packet_received_at
+        const d = row.original
+        const ls = d.connectivity?.last_seen_at ?? d.last_packet_received_at
+        if (!ls) return <span className="text-sm text-muted-foreground">Never reported</span>
         return (
-          <span className="text-sm text-muted-foreground">
-            {ls ? formatDistanceToNow(new Date(ls), { addSuffix: true }) : '—'}
+          <span className="flex flex-col text-sm text-muted-foreground">
+            <span title={format(new Date(ls), 'MMM d, yyyy HH:mm')}>{formatDistanceToNow(new Date(ls), { addSuffix: true })}</span>
+            {d.connectivity?.silent_for && d.connectivity.state !== 'online' && <span className="text-xs">silent {d.connectivity.silent_for}</span>}
           </span>
         )
       },
@@ -296,6 +305,15 @@ function DevicesTab() {
             ))}
           </SelectContent>
         </Select>
+        <Select value={connectivityFilter} onValueChange={setConnectivityFilter}>
+          <SelectTrigger className="w-full sm:w-44" aria-label="Filter loaded devices by connectivity"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {CONNECTIVITY_FILTER_OPTIONS.map((o) => (
+              <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {connectivityFilter !== 'all' && <span className="text-xs text-muted-foreground">Filters the devices on this page only.</span>}
       </div>
       <div className="flex gap-2">
         <Button variant="outline" onClick={() => setExportOpen(true)} disabled={exporting || !canManage}>
@@ -321,7 +339,7 @@ function DevicesTab() {
         isFetching={isFetching}
         error={error}
         onRetry={() => void refetch()}
-        data={data?.data ?? []}
+        data={(data?.data ?? []).filter(d => connectivityFilter === 'all' || d.connectivity?.state === connectivityFilter)}
         columns={columns}
         isLoading={isLoading}
         toolbar={toolbar}
@@ -422,6 +440,68 @@ function DevicesTab() {
           onConfirm={() => deleteDeviceMutation.mutateAsync(deleteDeviceTarget.id)}
         />
       )}
+    </div>
+  )
+}
+
+// ─── Connectivity (support) Tab ───────────────────────────────────────────────
+
+const ATTENTION_STATES = ['signal_lost', 'offline', 'dormant'] as const
+
+function ConnectivityTab() {
+  const router = useRouter()
+  const [page, setPage] = useState(1)
+  const [stateFilter, setStateFilter] = useState<'all' | (typeof ATTENTION_STATES)[number]>('all')
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: ['devices', 'connectivity-support', { page }],
+    queryFn: () => listDevices({ page, per_page: 100 }),
+    staleTime: 30_000,
+  })
+
+  const rows = (data?.data ?? [])
+    .filter(d => d.connectivity && (ATTENTION_STATES as readonly string[]).includes(d.connectivity.state))
+    .filter(d => stateFilter === 'all' || d.connectivity?.state === stateFilter)
+    .sort((a, b) => (a.connectivity?.silent_minutes ?? 0) - (b.connectivity?.silent_minutes ?? 0))
+    .reverse()
+
+  const columns: ColumnDef<Device, unknown>[] = [
+    { id: 'device', header: 'Device', cell: ({ row }) => <Link href={`/devices/${row.original.id}`} className="font-mono text-sm font-medium text-primary hover:underline">{row.original.device_id}</Link> },
+    { id: 'state', header: 'State', cell: ({ row }) => <ConnectivityBadge connectivity={row.original.connectivity} /> },
+    { id: 'silent', header: 'Silent for', cell: ({ row }) => <span className="text-sm">{row.original.connectivity?.silent_for ?? '—'}</span> },
+    { id: 'last_seen', header: 'Last seen', cell: ({ row }) => <ConnectivityLastSeen connectivity={row.original.connectivity} fallbackIso={row.original.last_packet_received_at} /> },
+    { id: 'organization', header: 'Organization', cell: ({ row }) => <span className="text-sm">{row.original.organization?.name ?? '—'}</span> },
+    { id: 'vehicle', header: 'Vehicle', cell: ({ row }) => <span className="font-mono text-sm">{row.original.vehicle?.plate_number ?? '—'}</span> },
+    { id: 'open', header: '', cell: ({ row }) => <Button variant="ghost" size="sm" onClick={() => router.push(`/devices/${row.original.id}`)}>Open</Button> },
+  ]
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Devices that are signal lost, offline or dormant, longest silent first. Signal lost usually means no coverage, no SIM data or a power interruption. This list covers the loaded page of devices (100 per page).
+      </p>
+      <DataTable<Device>
+        data={rows}
+        columns={columns}
+        isLoading={isLoading}
+        isFetching={isFetching}
+        error={error}
+        onRetry={() => void refetch()}
+        emptyMessage="No signal lost, offline or dormant devices on this page."
+        toolbar={
+          <Select value={stateFilter} onValueChange={(v) => setStateFilter(v as typeof stateFilter)}>
+            <SelectTrigger className="w-full sm:w-48" aria-label="Filter by connectivity state"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Signal lost, offline, dormant</SelectItem>
+              <SelectItem value="signal_lost">Signal lost</SelectItem>
+              <SelectItem value="offline">Offline</SelectItem>
+              <SelectItem value="dormant">Dormant</SelectItem>
+            </SelectContent>
+          </Select>
+        }
+        pagination={{ pageIndex: page - 1, pageSize: 100 }}
+        pageCount={data?.meta?.last_page ?? 1}
+        onPaginationChange={(st) => setPage(st.pageIndex + 1)}
+      />
     </div>
   )
 }
@@ -795,6 +875,7 @@ function ApnTab() {
 
 export default function DevicesPage() {
   const canManage = useAuthStore(s => s.user?.role === 'super_admin')
+  const requestedTab = useSearchParams().get('tab')
   return (
     <div className="space-y-6">
       <PageHeader
@@ -803,7 +884,7 @@ export default function DevicesPage() {
         icon={Cpu}
       />
 
-      <Tabs defaultValue="devices">
+      <Tabs defaultValue={requestedTab === 'connectivity' ? 'connectivity' : 'devices'}>
         <TabsList className="w-full justify-start border-b rounded-none bg-transparent p-0 h-auto">
           <TabsTrigger
             value="devices"
@@ -811,6 +892,13 @@ export default function DevicesPage() {
           >
             <Cpu className="mr-2 h-4 w-4" />
             Devices
+          </TabsTrigger>
+          <TabsTrigger
+            value="connectivity"
+            className="rounded-none border-b-2 border-transparent px-4 pb-3 pt-1 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:text-foreground data-[state=active]:shadow-none bg-transparent"
+          >
+            <WifiOff className="mr-2 h-4 w-4" />
+            Connectivity
           </TabsTrigger>
           <TabsTrigger
             value="hardware"
@@ -832,6 +920,10 @@ export default function DevicesPage() {
 
         <TabsContent value="devices" className="mt-6">
           <DevicesTab />
+        </TabsContent>
+
+        <TabsContent value="connectivity" className="mt-6">
+          <ConnectivityTab />
         </TabsContent>
 
         <TabsContent value="hardware" className="mt-6">

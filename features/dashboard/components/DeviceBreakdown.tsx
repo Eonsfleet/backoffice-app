@@ -6,23 +6,28 @@ import { useQuery } from '@tanstack/react-query'
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { CONNECTIVITY_META, CONNECTIVITY_STATES, type ConnectivityCounts } from '@/lib/connectivity'
 import { getDashboardDevices } from '@/features/dashboard/api'
 
 const COLORS: Record<string, string> = {
-  online:     'var(--status-success)',
-  offline:    'var(--status-error)',
+  online:        'var(--status-success)',
+  delayed:       'var(--status-success)',
+  signal_lost:   'var(--status-warning)',
+  offline:       'var(--status-error)',
+  dormant:       'var(--status-neutral)',
+  not_connected: 'var(--status-info)',
 }
 
-const LABELS: Record<string, string> = {
-  online:     'Online',
-  offline:    'Offline',
-}
+const LABELS: Record<string, string> = Object.fromEntries(
+  CONNECTIVITY_STATES.map(k => [k, CONNECTIVITY_META[k].label]),
+)
 
 type DeviceData = {
   online?: number
   offline?: number
   unassigned?: number
-  [key: string]: number | undefined
+  connectivity?: ConnectivityCounts
+  [key: string]: number | ConnectivityCounts | undefined
 }
 
 export function DeviceBreakdown() {
@@ -34,7 +39,12 @@ export function DeviceBreakdown() {
 
   if (error) return <QueryError error={error} retry={() => void refetch()} />
 
-  const chartData = data
+  const states = data?.connectivity
+  const rowKeys: string[] = states ? CONNECTIVITY_STATES : ['online', 'offline']
+  const rowValue = (key: string): number | undefined => states ? states[key as keyof ConnectivityCounts] : (data?.[key] as number | undefined)
+  const chartData = states
+    ? CONNECTIVITY_STATES.filter(key => states[key] > 0).map(key => ({ name: LABELS[key], value: states[key], color: COLORS[key] }))
+    : data
     ? Object.entries(data)
         // Assignment and connectivity overlap; only connectivity belongs in this total.
         .filter(([key, v]) => (key === 'online' || key === 'offline') && typeof v === 'number')
@@ -51,7 +61,7 @@ export function DeviceBreakdown() {
     <Card className="flex flex-col">
       <CardHeader>
         <CardTitle className="text-base">Device Status</CardTitle>
-        <CardDescription>Reported online and offline device counts</CardDescription>
+        <CardDescription>Reported connectivity counts by state</CardDescription>
       </CardHeader>
       <CardContent className="flex-1">
         {isLoading ? (
@@ -101,7 +111,7 @@ export function DeviceBreakdown() {
             </p>
           </div>
         )}
-        {!isLoading && <dl className="mt-4 space-y-2 border-t pt-3 text-sm">{(['online', 'offline'] as const).map(key => <div key={key} className="flex justify-between gap-3"><dt>{LABELS[key]}</dt><dd className="font-medium tabular-nums">{data?.[key]?.toLocaleString() ?? 'Unavailable'}</dd></div>)}</dl>}
+        {!isLoading && <dl className="mt-4 space-y-2 border-t pt-3 text-sm">{rowKeys.map(key => <div key={key} className="flex justify-between gap-3"><dt>{LABELS[key]}</dt><dd className="font-medium tabular-nums">{rowValue(key)?.toLocaleString() ?? 'Unavailable'}</dd></div>)}</dl>}
       </CardContent>
     </Card>
   )

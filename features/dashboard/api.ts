@@ -1,3 +1,4 @@
+import { normalizeConnectivityCounts, type ConnectivityCounts } from '@/lib/connectivity'
 import { api } from '@/lib/api/client'
 import type { DashboardMetrics, Organization } from '@/types/api'
 
@@ -53,6 +54,8 @@ export type DeviceStatusBreakdown = {
   online?: number
   offline?: number
   unassigned?: number
+  /** Per-state counts; absent on older API responses. */
+  connectivity?: ConnectivityCounts
 }
 
 export const getDashboardDevices = async (): Promise<DeviceStatusBreakdown> => {
@@ -64,6 +67,7 @@ export const getDashboardDevices = async (): Promise<DeviceStatusBreakdown> => {
     offline:    count(d.offline),
     // disconnected counts vehicles without a device, not unassigned hardware.
     unassigned: count(d.unassigned),
+    connectivity: normalizeConnectivityCounts(d.connectivity) ?? undefined,
   }
 }
 

@@ -10,12 +10,14 @@ import {
   Settings, User, Shield, Bell, Sliders,
   Monitor, Trash2, KeyRound, Globe, Mail, Smartphone, Lock,
   Save, Plus, X, CheckCircle2, AlertTriangle, Loader2,
+  Wifi,
 } from 'lucide-react'
 import { format } from 'date-fns'
 
 import { PageHeader } from '@/components/shared/PageHeader'
 import { AvatarUpload } from '@/components/shared/AvatarUpload'
 import { PermissionGate } from '@/components/shared/PermissionGate'
+import { PlatformConnectivitySettings } from '@/features/connectivity/components/PlatformConnectivitySettings'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -614,6 +616,12 @@ export default function SettingsPage() {
           </TabsTrigger>
           <PermissionGate permission="admin.platform.manage" fallback={null}>
             <TabsTrigger
+              value="connectivity"
+              className="rounded-none border-b-2 border-transparent px-4 py-3 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Wifi className="mr-2 h-4 w-4" /> Connectivity
+            </TabsTrigger>
+            <TabsTrigger
               value="platform"
               className="rounded-none border-b-2 border-transparent px-4 py-3 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
             >
@@ -625,6 +633,13 @@ export default function SettingsPage() {
         <TabsContent value="profile" className="mt-0"><ProfileTab /></TabsContent>
         <TabsContent value="security" className="mt-0"><SecurityTab /></TabsContent>
         <TabsContent value="notifications" className="mt-0"><NotificationsTab /></TabsContent>
+        <TabsContent value="connectivity" className="mt-0">
+          <PermissionGate permission="admin.platform.manage">
+            <SettingCard icon={Wifi} title="Connectivity" description="Platform-wide windows for Online, Delayed, Signal lost, Offline and Dormant trackers.">
+              <PlatformConnectivitySettings />
+            </SettingCard>
+          </PermissionGate>
+        </TabsContent>
         <TabsContent value="platform">
           <PermissionGate permission="admin.platform.manage">
             <PlatformTab />

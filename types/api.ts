@@ -106,6 +106,17 @@ export interface Organization {
 
 // ─── Devices ──────────────────────────────────────────────────────────────────
 
+export type ConnectivityStateKey = 'online' | 'delayed' | 'signal_lost' | 'offline' | 'dormant' | 'not_connected'
+
+export interface Connectivity {
+  state: ConnectivityStateKey
+  label: string
+  is_online: boolean
+  last_seen_at: string | null
+  silent_minutes: number | null
+  silent_for: string | null
+}
+
 export type DeviceStatus = 'online' | 'offline' | 'unassigned'
 
 export interface Apn {
@@ -133,6 +144,7 @@ export interface Device {
   country?: string | null
   phone_number?: string | null
   is_online?: boolean
+  connectivity?: Connectivity | null
   has_fuel?: boolean
   last_packet_received_at: string | null   // last seen
   created_at: string
@@ -408,6 +420,7 @@ export interface Vehicle {
   device_id?: string | null       // IMEI/device_id from attributes
   device_connected?: boolean
   is_online?: boolean | null
+  connectivity?: Connectivity | null
   device_status?: string | null   // deviceStatus from attributes
   // odometer
   total_odometer?: number | null

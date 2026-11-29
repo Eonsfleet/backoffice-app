@@ -15,8 +15,8 @@ const styles: Record<Variant, string> = {
   info: 'bg-status-info-surface text-status-info',
   neutral: 'bg-status-neutral-surface text-status-neutral',
 }
-export function StatusBadge({ status, variant, className }: { status?: string | null; variant?: Variant; className?: string }) {
+export function StatusBadge({ status, variant, className, label }: { status?: string | null; variant?: Variant; className?: string; label?: string }) {
   const value = status?.trim().toLowerCase() || 'unknown'
   const tone = variant ?? (Object.keys(groups) as Variant[]).find(key => groups[key].includes(value)) ?? 'neutral'
-  return <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium capitalize', styles[tone], className)}><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />{value.replace(/_/g, ' ')}</span>
+  return <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium capitalize', styles[tone], className)}><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />{label ?? value.replace(/_/g, ' ')}</span>
 }

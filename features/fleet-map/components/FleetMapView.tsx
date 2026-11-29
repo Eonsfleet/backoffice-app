@@ -21,6 +21,7 @@ import {
   getVehicleSensorHealth,
   listVehicles,
 } from '@/features/vehicles/api'
+import { ConnectivityBadge } from '@/components/shared/ConnectivityBadge'
 import { getVehicleMapStatus } from '@/features/fleet-map/utils'
 import type { Vehicle } from '@/types/api'
 
@@ -91,8 +92,10 @@ function SelectedVehiclePanel({
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <p className="truncate font-mono text-sm font-bold">{vehicle.plate_number}</p>
-            <Badge variant="secondary" className="rounded-md capitalize">{getVehicleMapStatus(vehicle)}</Badge>
+            {getVehicleMapStatus(vehicle) !== 'offline' && <Badge variant="secondary" className="rounded-md capitalize">{getVehicleMapStatus(vehicle)}</Badge>}
+            {(vehicle.connectivity || getVehicleMapStatus(vehicle) === 'offline') && <ConnectivityBadge connectivity={vehicle.connectivity} fallback={{ is_online: vehicle.is_online, status: vehicle.device_status }} />}
           </div>
+          {vehicle.connectivity?.silent_for && vehicle.connectivity.state !== 'online' && <p className="mt-1 text-xs text-muted-foreground">Last report {vehicle.connectivity.silent_for} ago</p>}
           <p className="mt-1 truncate text-xs text-muted-foreground">
             {vehicle.organization?.name ?? 'No organization'} · {[vehicle.make, vehicle.model].filter(Boolean).join(' ') || 'Vehicle'}
           </p>
@@ -251,7 +254,7 @@ export function FleetMapView() {
           <button key={status} aria-pressed={statusFilter === status} onClick={() => { setStatusFilter(status); setListLimit(50) }}
             className={`rounded-xl border bg-card p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary ${statusFilter === status ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'hover:bg-muted/50'}`}>
             <span className="flex items-center justify-between text-sm text-muted-foreground">
-              {status === 'all' ? 'Tracked vehicles' : status === 'idle' ? 'Idle vehicles' : status === 'offline' ? 'Offline vehicles' : 'Moving vehicles'}
+              {status === 'all' ? 'Tracked vehicles' : status === 'idle' ? 'Idle vehicles' : status === 'offline' ? 'Not reporting' : 'Moving vehicles'}
               {status === 'all' ? <Car className="h-4 w-4" /> : <span className={`h-2.5 w-2.5 rounded-full ${STATUS_DOT[status]}`} />}
             </span>
             <span className="mt-2 block text-2xl font-semibold tabular-nums">{isLoading ? '?' : stats[status === 'all' ? 'total' : status].toLocaleString()}</span>
@@ -336,7 +339,7 @@ export function FleetMapView() {
                           {v.plate_number}
                         </p>
                         <p className="truncate text-[11px] text-muted-foreground">
-                          {v.model ?? 'Vehicle'} · {mapStatus}{!hasLocation ? ' · No GPS' : ''}
+                          {v.model ?? 'Vehicle'} · {mapStatus === 'offline' && v.connectivity ? v.connectivity.label : mapStatus}{mapStatus === 'offline' && v.connectivity?.silent_for ? ` ${v.connectivity.silent_for}` : ''}{!hasLocation ? ' · No GPS' : ''}
                         </p>
                       </div>
 
@@ -373,7 +376,7 @@ export function FleetMapView() {
         <div className="relative flex min-h-[460px] flex-1 flex-col overflow-hidden rounded-xl border bg-card">
           {selectedVehicle && (
             <SelectedVehiclePanel
-              vehicle={{ ...(vehicleDetailQ.data ?? selectedVehicle), current_location: currentSelection?.current_location, is_online: currentSelection?.is_online }}
+              vehicle={{ ...(vehicleDetailQ.data ?? selectedVehicle), current_location: currentSelection?.current_location, is_online: currentSelection?.is_online, connectivity: currentSelection?.connectivity ?? vehicleDetailQ.data?.connectivity ?? selectedVehicle.connectivity }}
               onClose={() => setSelectedVehicle(null)}
               isLoading={vehicleDetailQ.isFetching || currentDriverQ.isFetching || currentTripQ.isFetching || sensorHealthQ.isFetching}
               driverName={currentDriverQ.data?.driver_name}
