@@ -2,6 +2,7 @@ import { api } from '@/lib/api/client'
 export const bulkDeleteDevices = async (ids: Array<string | number>): Promise<void> => {
   await api.delete('/admin/devices/bulk', { data: { ids } })
 }
+import { normalizeConnectivity } from '@/lib/connectivity'
 import type { Apn, Device, Hardware, PaginatedResponse } from '@/types/api'
 import type { ImportStartedResponse } from '@/features/imports/api'
 
@@ -33,6 +34,7 @@ function normalizeDevice(raw: RawDevice): Device {
   return {
     id:                      raw.id,
     ...(raw.attributes as Omit<Device, 'id' | 'hardware' | 'organization' | 'vehicle'>),
+    connectivity:            normalizeConnectivity((raw.attributes as { connectivity?: unknown }).connectivity),
     hardware:                raw.relationships?.hardware ?? null,
     vehicle:                 vehicle ? {
       id:           vehicle.id,

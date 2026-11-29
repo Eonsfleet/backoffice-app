@@ -11,6 +11,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ConnectivityBadge, ConnectivityLastSeen } from '@/components/shared/ConnectivityBadge'
 import { DeviceStatusIcon } from '@/features/vehicles/components/DeviceStatusIcon'
 import type { Vehicle } from '@/types/api'
 
@@ -76,8 +77,22 @@ export function createVehicleColumns({
         }
         return (
           <div className="flex items-center gap-1.5">
-            <DeviceStatusIcon status={vehicle.device_status} />
+            <DeviceStatusIcon status={vehicle.device_status} connectivity={vehicle.connectivity} isOnline={vehicle.is_online} />
             <span className="font-mono text-xs">{vehicle.device_id}</span>
+          </div>
+        )
+      },
+    },
+    {
+      id: 'connectivity',
+      header: 'Connectivity',
+      cell: ({ row }) => {
+        const vehicle = row.original
+        if (!vehicle.device_id) return <span className="text-xs text-muted-foreground">—</span>
+        return (
+          <div className="flex flex-col gap-0.5">
+            <ConnectivityBadge connectivity={vehicle.connectivity} fallback={{ is_online: vehicle.is_online, status: vehicle.device_status }} showDuration />
+            {vehicle.connectivity?.last_seen_at && <ConnectivityLastSeen connectivity={vehicle.connectivity} />}
           </div>
         )
       },
