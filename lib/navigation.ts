@@ -3,7 +3,7 @@ import type { AdminUser } from '@/types/api'
 import { hasPermission } from '@/hooks/usePermission'
 import { COMMERCIAL_SECTIONS, LEGACY_BILLING_ROUTES } from './commercial-navigation'
 
-export const NAV_GROUPS = [
+export const NAV_GROUPS: { label: string; items: NavigationItem[] }[] = [
   { label: 'Overview', items: [
     { href: '/dashboard', label: 'Platform overview', icon: LayoutDashboard },
   ] },
@@ -26,7 +26,7 @@ export const NAV_GROUPS = [
   ] },
   { label: 'Operations', items: [
     { href: '/installers', label: 'Installers', icon: Wrench, superOnly: true },
-    { href: '/odometer-reviews', label: 'Odometer reviews', icon: ClipboardCheck },
+    { href: '/odometer-reviews', label: 'Odometer reviews', icon: ClipboardCheck, capability: 'odometer_ledger' },
     { href: '/analytics', label: 'Operational reports', icon: BarChart3, superOnly: true },
     { href: '/notifications', label: 'Notification center', icon: Bell },
   ] },
@@ -47,10 +47,17 @@ export const NAV_GROUPS = [
   ] },
 ]
 
-export type NavigationItem = { href: string; label: string; icon: React.ElementType; permission?: string; superOnly?: boolean }
+export type NavigationCapability = 'odometer_ledger'
+export type NavigationItem = { href: string; label: string; icon: React.ElementType; permission?: string; superOnly?: boolean; capability?: NavigationCapability }
 
-export function canAccessNavigation(user: AdminUser | null, item: NavigationItem) {
+/**
+ * `capabilities` is the set of backend features known to be on. Menus pass it so items
+ * that need a switched-off feature are hidden; route guards omit it, and the page itself
+ * decides what to do (so a slow capability answer never shows a false 403).
+ */
+export function canAccessNavigation(user: AdminUser | null, item: NavigationItem, capabilities?: Partial<Record<NavigationCapability, boolean>>) {
   if (!user) return false
+  if (item.capability && capabilities && capabilities[item.capability] !== true) return false
   if (item.superOnly) return user.role === 'super_admin'
   return !item.permission || hasPermission(user, item.permission)
 }

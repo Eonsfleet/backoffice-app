@@ -14,6 +14,7 @@ import { listAdminUsers } from '@/features/admin-users/api'
 import { useAuthStore } from '@/stores/auth.store'
 import { useDebounce } from '@/hooks/useDebounce'
 import { NAV_GROUPS, canAccessNavigation, getRouteItem } from '@/lib/navigation'
+import { useOdometerLedger } from '@/features/odometer/useOdometerLedger'
 import { QueryError } from './QueryError'
 import { cn } from '@/lib/utils'
 
@@ -24,6 +25,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const user = useAuthStore(s => s.user)
+  const ledger = useOdometerLedger()
   const router = useRouter()
   const term = useDebounce(query.trim(), 300)
   const enabled = open && term.length >= 2
@@ -41,7 +43,7 @@ export function CommandPalette() {
   if (allowed('/users')) users.data?.data.forEach(u => results.push({ id: `user-${u.id}`, label: u.name, detail: `${u.email} · ${u.organization?.name ?? 'No organization'}`, href: `/users?q=${encodeURIComponent(u.email)}`, group: 'Customer users', icon: Users }))
   if (allowed('/vehicles')) vehicles.data?.data.forEach(v => results.push({ id: `vehicle-${v.id}`, label: v.plate_number, detail: `${v.organization?.name ?? 'Unassigned'} · ${[v.make, v.model].filter(Boolean).join(' ')}`, href: `/vehicles?q=${encodeURIComponent(v.plate_number)}`, group: 'Vehicles', icon: Truck }))
   if (allowed('/admin-users')) admins.data?.data.forEach(a => results.push({ id: `admin-${a.id}`, label: a.name, detail: `${a.email} · ${a.role}`, href: `/admin-users?q=${encodeURIComponent(a.email)}`, group: 'Internal administrators', icon: Shield }))
-  const links: Result[] = NAV_GROUPS.flatMap(g => g.items).filter(i => canAccessNavigation(user, i)).map(i => ({ id: i.href, label: i.label, detail: 'Open workspace', href: i.href, group: 'Quick navigation', icon: i.icon }))
+  const links: Result[] = NAV_GROUPS.flatMap(g => g.items).filter(i => canAccessNavigation(user, i, { odometer_ledger: ledger.enabled })).map(i => ({ id: i.href, label: i.label, detail: 'Open workspace', href: i.href, group: 'Quick navigation', icon: i.icon }))
   const items = query.trim().length >= 2 ? (term === query.trim() ? results : []) : links
   const groups = [...new Set(items.map(i => i.group))]
   useEffect(() => {

@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ClipboardCheck } from 'lucide-react'
@@ -14,6 +15,7 @@ import { useUrlListState } from '@/hooks/useUrlListState'
 import { useAuthStore } from '@/stores/auth.store'
 import { listOdometerReviews, type OdometerReview, type ReviewStatusFilter } from '@/features/odometer/api'
 import { approvalProgress, canReviewOdometer, describeSync, formatKm, reasonLabel } from '@/features/odometer/lib'
+import { useOdometerLedger } from '@/features/odometer/useOdometerLedger'
 import { SyncNotice } from './SyncNotice'
 import { ReviewDetail } from './ReviewDetail'
 
@@ -26,6 +28,10 @@ const FILTERS: { value: ReviewStatusFilter; label: string }[] = [
 
 export function OdometerReviewsWorkspace() {
   const state = useUrlListState()
+  const router = useRouter()
+  const ledger = useOdometerLedger()
+  // The ledger is off: there is nothing here, so leave without asking the backend for anything.
+  useEffect(() => { if (!ledger.isLoading && !ledger.enabled) router.replace('/dashboard') }, [ledger.isLoading, ledger.enabled, router])
   const user = useAuthStore(s => s.user)
   const status = (FILTERS.find(f => f.value === state.status)?.value ?? 'pending') as ReviewStatusFilter
   const [selected, setSelected] = useState<OdometerReview | null>(null)
@@ -33,6 +39,7 @@ export function OdometerReviewsWorkspace() {
     queryKey: ['odometer-reviews', status, state.page],
     queryFn: ({ signal }) => listOdometerReviews({ status, page: state.page }, signal),
     staleTime: 30_000,
+    enabled: ledger.enabled,
   })
 
   const columns: ColumnDef<OdometerReview, unknown>[] = [
@@ -44,6 +51,8 @@ export function OdometerReviewsWorkspace() {
     { id: 'created', header: 'Opened', cell: ({ row }) => <Timestamp value={row.original.created_at} /> },
     { id: 'open', header: () => <span className="sr-only">Open</span>, cell: ({ row }) => <Button variant="outline" size="sm" onClick={() => setSelected(row.original)} aria-label={`Open review ${row.original.id}`}>Open</Button> },
   ]
+
+  if (!ledger.enabled) return null
 
   return (
     <div className="space-y-6">

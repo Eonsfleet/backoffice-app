@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Loader2, PlusCircle } from 'lucide-react'
@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { listDevices } from '@/features/devices/api'
 import { DeviceCreateForm } from '@/features/devices/components/DeviceCreateForm'
 import { assignDeviceToVehicle } from '@/features/vehicles/api'
+import { useOdometerLedger } from '@/features/odometer/useOdometerLedger'
 import { DashboardReadingPrompt } from '@/features/odometer/components/DashboardReadingPrompt'
 import type { Vehicle } from '@/types/api'
 
@@ -37,6 +38,12 @@ export function AssignDeviceForm({
   // Set once the device is assigned: the reading prompt follows, and never blocks finishing.
   const [assigned, setAssigned] = useState(false)
   const qc = useQueryClient()
+  const ledger = useOdometerLedger()
+  // With the ledger off there is no reading to ask for: the assignment alone finishes the panel.
+  const finished = useRef(false)
+  useEffect(() => {
+    if (assigned && !ledger.isLoading && !ledger.enabled && !finished.current) { finished.current = true; onSuccess() }
+  }, [assigned, ledger.isLoading, ledger.enabled, onSuccess])
 
   const term = imei.trim()
   const debouncedTerm = useDebounce(term, 300)
@@ -75,6 +82,7 @@ export function AssignDeviceForm({
   })
 
   if (assigned) {
+    if (!ledger.enabled) return null
     return (
       <DashboardReadingPrompt
         orgId={organization?.id ?? null}

@@ -146,3 +146,12 @@ export async function skipInstallerReading(
 ) {
   await api.post(`${installerPath(orgId, vehicleId)}/odometer-skip`, { reason: body.reason, note: body.note ?? null })
 }
+
+/**
+ * Whether the odometer ledger is switched on in the backend. While it is off the ledger
+ * routes do not exist (404), so ledger screens stay hidden. Only an explicit true counts.
+ */
+export async function getOdometerCapability(signal?: AbortSignal): Promise<boolean> {
+  const { data } = await api.get('/admin/odometer-capability', { signal })
+  return data?.data?.odometer_ledger === true
+}

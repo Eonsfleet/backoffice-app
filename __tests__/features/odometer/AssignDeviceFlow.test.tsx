@@ -19,6 +19,9 @@ vi.mock('@/features/odometer/api', async importOriginal => ({
   skipInstallerReading: vi.fn(),
 }))
 
+let ledger = { enabled: true, isLoading: false }
+vi.mock('@/features/odometer/useOdometerLedger', () => ({ useOdometerLedger: () => ledger }))
+
 import { AssignDeviceForm } from '@/features/vehicles/components/AssignDeviceForm'
 
 beforeAll(() => { vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) })
@@ -26,7 +29,7 @@ beforeAll(() => { vi.stubGlobal('ResizeObserver', class { observe() {} unobserve
 const vehicle = { id: 7, plate_number: 'ABC-123', device_id: null, status: 'active', organization: { id: 1, name: 'Acme', identifier: 'org-1' } } as unknown as Vehicle
 
 describe('installation flow', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => { vi.clearAllMocks(); ledger = { enabled: true, isLoading: false } })
 
   it('prompts for the dashboard reading after the device is assigned, and finishing needs no reading', async () => {
     const person = userEvent.setup()
@@ -46,6 +49,25 @@ describe('installation flow', () => {
     expect(onSuccess).not.toHaveBeenCalled()
     await person.click(screen.getByRole('button', { name: 'Finish installation without a reading' }))
     expect(onSuccess).toHaveBeenCalledTimes(1)
+    expect(submit).not.toHaveBeenCalled()
+  })
+  it('with the ledger off, assigning finishes the panel and shows no dashboard-reading prompt', async () => {
+    ledger = { enabled: false, isLoading: false }
+    const person = userEvent.setup()
+    assign.mockResolvedValue(vehicle)
+    const onSuccess = vi.fn()
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <AssignDeviceForm vehicle={vehicle} onSuccess={onSuccess} onCancel={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    await person.type(screen.getByLabelText('Device IMEI'), '356938035643809')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Assign Device' })).toBeEnabled())
+    await person.click(screen.getByRole('button', { name: 'Assign Device' }))
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+    expect(assign).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Dashboard reading for ABC-123')).not.toBeInTheDocument()
     expect(submit).not.toHaveBeenCalled()
   })
 })
