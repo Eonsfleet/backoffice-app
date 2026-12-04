@@ -2,6 +2,7 @@ import { api } from '@/lib/api/client'
 export const bulkDeleteDevices = async (ids: Array<string | number>): Promise<void> => {
   await api.delete('/admin/devices/bulk', { data: { ids } })
 }
+import { normalizeConnectivity } from '@/lib/connectivity'
 import type { Apn, Device, Hardware, PaginatedResponse } from '@/types/api'
 import type { ImportStartedResponse } from '@/features/imports/api'
 
@@ -33,6 +34,7 @@ function normalizeDevice(raw: RawDevice): Device {
   return {
     id:                      raw.id,
     ...(raw.attributes as Omit<Device, 'id' | 'hardware' | 'organization' | 'vehicle'>),
+    connectivity:            normalizeConnectivity((raw.attributes as { connectivity?: unknown }).connectivity),
     hardware:                raw.relationships?.hardware ?? null,
     vehicle:                 vehicle ? {
       id:           vehicle.id,
@@ -95,23 +97,9 @@ export const createDevice = async (payload: DevicePayload): Promise<Device> => {
   return normalizeDevice(data.data)
 }
 
-export interface DeviceUpdatePayload {
-  organization_id: string | number
-  hardware_id: string | number
-  imei: string
-  phone_number: string
-  country: string
-  /** true = active, false = deactivated. */
-  status: boolean
-  has_fuel: boolean
-  device_id: string | number
-}
-
-export const updateDevice = async (
-  id: string | number,
-  payload: DeviceUpdatePayload
-): Promise<void> => {
-  await api.put(`/devices/${id}`, payload)
+export const updateDevice = async (id: string | number, payload: Partial<DevicePayload>): Promise<Device> => {
+  const { data } = await api.put(`/admin/devices/${id}`, payload)
+  return normalizeDevice(data.data)
 }
 
 export const deactivateDevice = async (id: string | number): Promise<void> => {

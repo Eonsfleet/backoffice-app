@@ -11,10 +11,10 @@ import {
   Building2, Car, Fingerprint, Layers, Radio,
   Calendar, Clock, PowerOff, Loader2, Pencil,
 } from 'lucide-react'
-import { SlideOver } from '@/components/shared/SlideOver'
-import { DeviceEditForm } from '@/features/devices/components/DeviceEditForm'
 
 import { PageHeader } from '@/components/shared/PageHeader'
+import { ConnectivityBadge } from '@/components/shared/ConnectivityBadge'
+import { CONNECTIVITY_META } from '@/lib/connectivity'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
+import { SlideOver } from '@/components/shared/SlideOver'
+import { DeviceCreateForm } from '@/features/devices/components/DeviceCreateForm'
 import { getDevice, deactivateDevice } from '@/features/devices/api'
 import type { Device } from '@/types/api'
 
@@ -47,7 +49,12 @@ function InfoRow({ icon: Icon, label, value, mono = false }: {
 }
 
 
-function StatusIcon({ status }: { status: Device['status'] }) {
+function StatusIcon({ status, connectivity }: { status: Device['status']; connectivity?: Device['connectivity'] }) {
+  const state = connectivity?.state
+  if (state === 'signal_lost') return <WifiOff className="h-5 w-5 text-amber-500" />
+  if (state === 'offline') return <WifiOff className="h-5 w-5 text-red-500" />
+  if (state === 'dormant') return <WifiOff className="h-5 w-5 text-muted-foreground" />
+  if (state === 'online' || state === 'delayed') return <Wifi className="h-5 w-5 text-emerald-500" />
   if (status === 'online')  return <Wifi className="h-5 w-5 text-emerald-500" />
   if (status === 'offline') return <WifiOff className="h-5 w-5 text-muted-foreground" />
   return <CircleDashed className="h-5 w-5 text-blue-500" />
@@ -142,12 +149,13 @@ export function DeviceDetailView({ id }: { id: string }) {
           <Card>
             <CardHeader className="flex flex-row items-center gap-4 pb-4">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-muted">
-                <StatusIcon status={device.status} />
+                <StatusIcon status={device.status} connectivity={device.connectivity} />
               </div>
               <div className="min-w-0">
                 <p className="font-mono text-lg font-semibold text-foreground">{device.device_id}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <StatusBadge status={device.status} />
+                  <ConnectivityBadge connectivity={device.connectivity} fallback={{ is_online: device.is_online, status: device.status }} showDuration />
                   {device.hardware?.name && (
                     <Badge variant="outline" className="text-xs">{device.hardware.name}</Badge>
                   )}
@@ -181,6 +189,15 @@ export function DeviceDetailView({ id }: { id: string }) {
                   : 'No packets received yet'
                 }
               </div>
+              {device.connectivity && (
+                <div className="space-y-1 text-sm">
+                  <p className="text-foreground">
+                    {device.connectivity.label}
+                    {device.connectivity.silent_for && device.connectivity.state !== 'online' ? `, silent for ${device.connectivity.silent_for}` : ''}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{CONNECTIVITY_META[device.connectivity.state].hint}</p>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -245,15 +262,7 @@ export function DeviceDetailView({ id }: { id: string }) {
             <CardHeader className="pb-3">
               <CardTitle className="text-sm uppercase tracking-wide text-muted-foreground">Quick Actions</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
-              <Button
-                variant="outline"
-                className="w-full justify-start"
-                size="sm"
-                disabled={!canManage} onClick={() => setEditOpen(true)}
-              >
-                <Pencil className="mr-2 h-3.5 w-3.5" /> Edit Device
-              </Button>
+            <CardContent>
               <Button
                 variant="outline"
                 className="w-full justify-start text-destructive hover:text-destructive"
@@ -267,17 +276,14 @@ export function DeviceDetailView({ id }: { id: string }) {
         </div>
       </div>
 
-      <SlideOver
-        open={canManage && editOpen}
-        onOpenChange={setEditOpen}
-        title="Edit Device"
-        description={`Update details for ${device.device_id}.`}
-      >
-        <DeviceEditForm
-          device={device}
-          onSuccess={() => setEditOpen(false)}
-          onCancel={() => setEditOpen(false)}
-        />
+      <SlideOver open={editOpen} onOpenChange={setEditOpen} title="Edit Device" description="Update this device's hardware model, SIM, country or organization.">
+        {editOpen && (
+          <DeviceCreateForm
+            device={device}
+            onSuccess={() => { setEditOpen(false); qc.invalidateQueries({ queryKey: ['device', id] }) }}
+            onCancel={() => setEditOpen(false)}
+          />
+        )}
       </SlideOver>
 
       <ConfirmDialog

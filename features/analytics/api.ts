@@ -1,3 +1,4 @@
+import { normalizeConnectivityCounts, type ConnectivityCounts } from '@/lib/connectivity'
 import { api } from '@/lib/api/client'
 
 // ─── Device Health ────────────────────────────────────────────────────────────
@@ -7,6 +8,8 @@ export interface DeviceHealthSummary {
   online:     number
   offline:    number
   unassigned: number
+  /** Per-state counts; absent on older API responses. */
+  connectivity?: ConnectivityCounts
 }
 
 export interface LastSeenBucket {
@@ -39,7 +42,9 @@ export interface DeviceHealth {
 
 export const getDeviceHealthMetrics = async (params?: { stale_days?: number }): Promise<DeviceHealth> => {
   const { data } = await api.get('/admins/analytics/device-health', { params })
-  return data.data as DeviceHealth
+  const health = data.data as DeviceHealth
+  const connectivity = normalizeConnectivityCounts((health?.summary as { connectivity?: unknown } | undefined)?.connectivity)
+  return connectivity && health?.summary ? { ...health, summary: { ...health.summary, connectivity } } : health
 }
 
 // ─── Fleet Health ─────────────────────────────────────────────────────────────
@@ -61,7 +66,8 @@ export interface FleetHealth {
     total_today:                  number
     completed_this_month:         number
     in_progress:                  number
-    total_distance_km_this_month: number
+    /** Null when no trusted figure exists; shown as unavailable, never 0. */
+    total_distance_km_this_month: number | null
   }
   status_distribution: { status: string; count: number }[]
 }

@@ -74,6 +74,11 @@ export function DevicesReport({
           <StatBlock className="bg-card" label="Total devices" icon={Cpu} value={formatNumber(device.summary.total)} hint={`${formatPercent(rates.assignedDevices)} linked to an organization`} />
           <StatBlock className="bg-card" label="Online" icon={Wifi} value={formatNumber(device.summary.online)} hint={`${formatPercent(percent(device.summary.online, device.summary.total))} of all devices`} />
           <StatBlock className="bg-card" label="Offline" icon={WifiOff} value={formatNumber(device.summary.offline)} hint={<Link href="/devices?status=offline" className="text-primary hover:underline">View offline devices</Link>} />
+          {device.summary.connectivity && <>
+            <StatBlock className="bg-card" label="Signal lost" icon={WifiOff} value={formatNumber(device.summary.connectivity.signal_lost)} hint="Likely coverage, SIM data or power" />
+            <StatBlock className="bg-card" label="Dormant" icon={WifiOff} value={formatNumber(device.summary.connectivity.dormant)} hint="Silent for weeks; excluded from uptime" />
+            <StatBlock className="bg-card" label="Not yet connected" icon={CircleDashed} value={formatNumber(device.summary.connectivity.not_connected)} hint="Never reported; not an incident" />
+          </>}
           <StatBlock className="bg-card" label="Unassigned" icon={CircleDashed} value={formatNumber(device.summary.unassigned)} hint="Not linked to any organization" />
         </>}
       </dl>

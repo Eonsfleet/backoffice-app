@@ -12,6 +12,7 @@ import {
   Truck,
   Wifi,
   WifiOff,
+  CircleDashed,
 } from 'lucide-react'
 import {
   Area,
@@ -255,6 +256,11 @@ export function DashboardAnalytics() {
               <div className="grid gap-2 min-[420px]:grid-cols-2">
                 <StatRow label="Online" value={device?.summary.online} icon={Wifi} tone="green" />
                 <StatRow label="Offline" value={device?.summary.offline} icon={WifiOff} tone="red" />
+                {device?.summary.connectivity && <>
+                  <StatRow label="Signal lost" value={device.summary.connectivity.signal_lost} icon={WifiOff} tone="amber" />
+                  <StatRow label="Dormant" value={device.summary.connectivity.dormant} icon={WifiOff} tone="blue" />
+                  <StatRow label="Not yet connected" value={device.summary.connectivity.not_connected} icon={CircleDashed} tone="blue" />
+                </>}
                 <StatRow label="Unassigned" value={device?.summary.unassigned} icon={Cpu} tone="blue" />
                 <StatRow label="Stale" value={device?.stale_devices.count} icon={AlertTriangle} tone={device?.stale_devices.count ? 'amber' : 'green'} />
               </div>

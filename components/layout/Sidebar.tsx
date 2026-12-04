@@ -14,6 +14,7 @@ import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Badge } from '@/components/ui/badge'
 import { NAV_GROUPS, canAccessNavigation } from '@/lib/navigation'
+import { useOdometerLedger } from '@/features/odometer/useOdometerLedger'
 
 
 function NavItem({
@@ -84,6 +85,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   const collapsed = !onNavigate && collapsedPreference
   const toggleSidebar = useUIStore((s) => s.toggleSidebar)
   const user = useAuthStore((s) => s.user)
+  const ledger = useOdometerLedger()
+  const capabilities = { odometer_ledger: ledger.enabled }
   const clearAuth = useAuthStore((s) => s.clearAuth)
 
   const handleLogout = async () => {
@@ -124,7 +127,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
         <ScrollArea className="min-h-0 flex-1 py-3">
           <nav className={cn('flex flex-col gap-0.5 px-2')}>
             {NAV_GROUPS.map(group => {
-              const items = group.items.filter(item => canAccessNavigation(user, item))
+              const items = group.items.filter(item => canAccessNavigation(user, item, capabilities))
               if (!items.length) return null
               return <div key={group.label} className="mb-3">
                 {!collapsed && <p className="px-3 pb-2 pt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/70">{group.label}</p>}

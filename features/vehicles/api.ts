@@ -1,4 +1,5 @@
 import { api } from '@/lib/api/client'
+import { normalizeConnectivity } from '@/lib/connectivity'
 import type { Vehicle, VehicleLocation, PaginatedResponse } from '@/types/api'
 import type { ImportStartedResponse } from '@/features/imports/api'
 import { normalizeEstimation } from './fuel-estimation'
@@ -127,6 +128,7 @@ function normalizeVehicle(raw: RawVehicle): Vehicle {
     device_connected:    (a.device_connected as boolean) ?? false,
     device_status:       ((a.device_status ?? a.deviceStatus) as string) ?? null,
     is_online:           (a.is_online as boolean | null) ?? null,
+    connectivity:        normalizeConnectivity(a.connectivity),
     total_odometer:      (a.total_odometer as number) ?? null,
     last_odometer_value: (a.last_odometer_value as string) ?? null,
     status:              (a.status as string) ?? 'unknown',
