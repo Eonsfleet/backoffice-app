@@ -1,4 +1,4 @@
-import { LayoutDashboard, Building2, Users, Truck, Cpu, Map, CreditCard, ScrollText, BarChart3, Settings, Bell, ClipboardList, Shield, Layers, Wrench, ClipboardCheck, Activity, FileText, Video, Fuel } from 'lucide-react'
+import { LayoutDashboard, Building2, Users, Truck, Cpu, Map, CreditCard, ScrollText, BarChart3, Settings, Bell, ClipboardList, Shield, Layers, Wrench, ClipboardCheck, Activity, FileText, Video, Fuel, Megaphone } from 'lucide-react'
 import type { AdminUser } from '@/types/api'
 import { hasPermission } from '@/hooks/usePermission'
 import { COMMERCIAL_SECTIONS, LEGACY_BILLING_ROUTES } from './commercial-navigation'
@@ -31,6 +31,7 @@ export const NAV_GROUPS: { label: string; items: NavigationItem[] }[] = [
     { href: '/notifications', label: 'Notification center', icon: Bell },
   ] },
   { label: 'Engagement', items: [
+    { href: '/announcements', label: 'Announcements', icon: Megaphone, permission: 'admin.announcements.view' },
     { href: '/webinars', label: 'Webinars', icon: Video, permission: 'admin.webinars.view' },
   ] },
   { label: 'Platform', items: [

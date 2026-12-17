@@ -2,11 +2,11 @@ import { cn } from '@/lib/utils'
 
 type Variant = 'success' | 'warning' | 'error' | 'info' | 'neutral'
 const groups: Record<Variant, string[]> = {
-  success: ['active', 'available', 'online', 'configured', 'current', 'successful', 'paid', 'healthy', 'up', 'normal', 'approved', 'completed', 'email_verified'],
+  success: ['active', 'available', 'online', 'configured', 'current', 'successful', 'paid', 'healthy', 'up', 'normal', 'approved', 'completed', 'email_verified', 'published'],
   warning: ['grace', 'restricted', 'pending_activation', 'maintenance', 'under_maintenance', 'needs_inspection', 'gps_disconnected', 'unresponsive', 'pending_setup', 'unpaid', 'warning', 'degraded', 'pending'],
   error: ['suspended', 'blocked', 'out_of_service', 'offline', 'faulty', 'failed', 'overdue', 'critical', 'unhealthy', 'down', 'rejected'],
-  info: ['trial', 'invite_sent', 'in_transit', 'in_use', 'unassigned', 'in_review'],
-  neutral: ['unknown', 'inactive', 'expired', 'cancelled', 'exit', 'stopped', 'decommissioned', 'replaced', 'deactivated'],
+  info: ['trial', 'invite_sent', 'in_transit', 'in_use', 'unassigned', 'in_review', 'scheduled'],
+  neutral: ['unknown', 'inactive', 'expired', 'cancelled', 'exit', 'stopped', 'decommissioned', 'replaced', 'deactivated', 'draft', 'archived'],
 }
 const styles: Record<Variant, string> = {
   success: 'bg-status-success-surface text-status-success',

@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils'
 import { Sidebar } from './Sidebar'
 
 const ROUTE_LABELS: Record<string, string> = {
+  '/announcements': 'Announcements',
   '/installers': 'Installers',
   '/drivers': 'Drivers',
   '/platform-health': 'Service health',
