@@ -1,4 +1,4 @@
-import type { Announcement, AnnouncementInput, AnnouncementStatus, AnnouncementType, AnnouncementVisibility, Placement } from './types'
+import type { Announcement, AnnouncementAudience, AnnouncementDraft, AnnouncementStatus, AnnouncementType, AnnouncementVisibility, MediaVariant, Placement } from './types'
 
 export const TYPE_LABEL: Record<AnnouncementType, string> = {
   promotion: 'Promotion',
@@ -8,22 +8,29 @@ export const TYPE_LABEL: Record<AnnouncementType, string> = {
 export const VISIBILITY_LABEL: Record<AnnouncementVisibility, string> = {
   public: 'Public',
   authenticated: 'Signed-in users',
-  organisation: 'Organisation',
+  organization_specific: 'Organization',
 }
 export const STATUS_LABEL: Record<AnnouncementStatus, string> = {
   draft: 'Draft', scheduled: 'Scheduled', published: 'Published', expired: 'Expired', archived: 'Archived',
 }
 export const PLACEMENT_LABEL: Record<Placement, string> = {
-  hero_banner: 'Hero banner', promo_cards: 'Promotional cards', announcement_strip: 'Announcement strip',
+  hero_banner: 'Hero banner', promotional_cards: 'Promotional cards', announcement_strip: 'Announcement strip',
+}
+export const VARIANT_LABEL: Record<MediaVariant, string> = {
+  desktop: 'Desktop image', mobile: 'Mobile image', inline: 'Inline (in the message / video)', poster: 'Video poster',
 }
 
-/** Actions each status allows. Mirrors the lifecycle in the spec (4.1). */
+export const isPrivate = (v: AnnouncementVisibility) => v !== 'public'
+
+/** What each status allows, from the lifecycle in the contract. Metrics exist only once something was published. */
 export function allowedActions(status: AnnouncementStatus) {
   return {
     edit: status !== 'archived',
-    publish: status === 'draft' || status === 'scheduled',
+    publish: status === 'draft',
+    unschedule: status === 'scheduled',
     archive: status !== 'archived',
-    duplicate: true,
+    copy: true,
+    metrics: status === 'published' || status === 'expired' || status === 'archived',
   }
 }
 
@@ -32,65 +39,52 @@ export function slugify(value: string) {
   return value.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80)
 }
-
 export const isValidSlug = (value: string) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 80
 
-/** External links must be absolute https (or http) URLs. Blocks javascript:, data:, etc. */
-export function isSafeExternalUrl(value: string) {
-  try {
-    const url = new URL(value.trim())
-    return (url.protocol === 'https:' || url.protocol === 'http:') && !!url.hostname
-  } catch { return false }
+function isHttpUrl(value: string) {
+  try { const u = new URL(value.trim()); return (u.protocol === 'https:' || u.protocol === 'http:') && !!u.hostname } catch { return false }
 }
-
 /** Link targets allowed inside rich text: http(s), mailto, tel, or a same-site path. Matches the sanitizer. */
 export function isSafeLinkHref(value: string) {
   const v = value.trim()
   if (/^\/(?!\/)\S*$/.test(v)) return true
   if (/^(mailto|tel):\S+$/i.test(v)) return true
-  return isSafeExternalUrl(v)
+  return isHttpUrl(v)
 }
+
+export const audienceTargetCount = (a: AnnouncementAudience | null) => a ? a.role_ids.length + a.user_ids.length + a.cluster_ids.length : 0
 
 export interface ValidationIssue { field: string; message: string }
 
 /**
- * What is missing before this can be saved as a draft (title only) or published.
- * Public content needs a placement; organisation content needs an organisation.
+ * Mirrors the server's publication checks so problems show before a round trip.
+ * A draft only needs a title. The server stays the authority and may still return 422.
  */
-export function validateAnnouncement(input: Partial<AnnouncementInput>, mode: 'draft' | 'publish', now = new Date()): ValidationIssue[] {
+export function validateAnnouncement(d: Partial<AnnouncementDraft>, mode: 'draft' | 'publish', now = new Date()): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   const add = (field: string, message: string) => issues.push({ field, message })
 
-  if (!input.title?.trim()) add('title', 'Add a title.')
+  if (!d.title?.trim()) add('title', 'Add a title.')
   if (mode === 'draft') return issues
 
-  if (!input.type) add('type', 'Choose an announcement type.')
-  if (!input.summary?.trim()) add('summary', 'Add a short summary for cards and banners.')
-  if (!input.body || !input.body.replace(/<[^>]*>/g, '').trim()) add('body', 'Write the main message.')
-  if (!input.visibility) add('visibility', 'Choose who can see this.')
+  if (!d.summary?.trim()) add('summary', 'Add a short summary for cards and banners.')
+  if (!d.body_html || !d.body_html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim()) add('body_html', 'Write the main message.')
+  if (d.type === 'operational_announcement' && d.visibility !== 'organization_specific') add('visibility', 'Operational announcements must be limited to one organization.')
+  if (d.visibility === 'public' && d.requires_acknowledgement) add('requires_acknowledgement', 'Acknowledgement is only available for private announcements.')
+  if (d.visibility !== 'public' && d.placements?.length) add('placements', 'Website placements are only available for public announcements.')
 
-  if (input.visibility === 'public' && !input.placements?.length) add('placements', 'Choose at least one website placement for a public announcement.')
-  if (input.visibility !== 'public' && input.placements?.length) add('placements', 'Website placements are only available for public announcements.')
-  if (input.visibility === 'organisation' && !input.audience?.organisation_id) add('audience', 'Select the organisation to target.')
-  if (input.type === 'operational_announcement' && input.visibility === 'public') add('visibility', 'Operational announcements cannot be public.')
-  if (input.requires_acknowledgement && input.visibility === 'public') add('requires_acknowledgement', 'Acknowledgement is only available for private announcements.')
-
-  const cta = input.cta
-  if (cta && cta.destination.kind !== 'none') {
-    if (!cta.label?.trim()) add('cta', 'Choose a button label.')
-    if (cta.destination.kind === 'page' && !cta.destination.page_id) add('cta', 'Select a page or create a new one.')
-    if (cta.destination.kind === 'external' && !isSafeExternalUrl(cta.destination.url)) add('cta', 'Enter a valid http(s) link.')
+  if (d.visibility === 'organization_specific') {
+    if (!d.organization_id) add('organization_id', 'Select the organization to target.')
+    const a = d.audience
+    if (!a) add('audience', 'Choose who in the organization should see this.')
+    else if (a.mode === 'selected' && audienceTargetCount(a) === 0) add('audience', 'Select at least one role, user or cluster, or choose everyone.')
   }
 
-  const start = input.publish_at ? new Date(input.publish_at) : null
-  const end = input.expires_at ? new Date(input.expires_at) : null
+  const start = d.publish_at ? new Date(d.publish_at) : null
+  const end = d.expires_at ? new Date(d.expires_at) : null
   if (end && Number.isNaN(end.getTime())) add('expires_at', 'Expiry date is not valid.')
   else if (end && end <= now) add('expires_at', 'Expiry must be in the future.')
-  if (start && end && end <= start) add('expires_at', 'Expiry must be after the publish time.')
-
-  for (const p of input.placements ?? []) {
-    if (p.starts_at && p.ends_at && new Date(p.ends_at) <= new Date(p.starts_at)) add('placements', `${PLACEMENT_LABEL[p.placement]}: end must be after start.`)
-  }
+  else if (start && end && end <= start) add('expires_at', 'Expiry must be after the publish time.')
   return issues
 }
 
@@ -100,9 +94,61 @@ export function excerpt(html: string | null | undefined, max = 140) {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
 }
 
-export function isLive(a: Pick<Announcement, 'status' | 'publish_at' | 'expires_at'>, now = new Date()) {
-  if (a.status !== 'published') return false
-  if (a.publish_at && new Date(a.publish_at) > now) return false
-  if (a.expires_at && new Date(a.expires_at) <= now) return false
-  return true
+/**
+ * Request body for create/update. The API rejects `organization_id` and `audience` on
+ * public/authenticated drafts and the acknowledgement flag on public ones, so they are
+ * omitted rather than sent as null. Empty optional text is sent as null so it can be cleared.
+ */
+export function toPayload(d: AnnouncementDraft) {
+  const orgSpecific = d.visibility === 'organization_specific'
+  return {
+    type: d.type,
+    visibility: d.visibility,
+    title: d.title.trim(),
+    summary: d.summary.trim() || null,
+    body_html: d.body_html.trim() || null,
+    publish_at: d.publish_at,
+    expires_at: d.expires_at,
+    ...(isPrivate(d.visibility) ? { requires_acknowledgement: d.requires_acknowledgement } : {}),
+    ...(orgSpecific ? { organization_id: d.organization_id, audience: d.audience } : {}),
+  }
 }
+
+export const emptyDraft = (): AnnouncementDraft => ({
+  type: 'product_announcement', visibility: 'public', title: '', summary: '', body_html: '', organization_id: null,
+  audience: null, requires_acknowledgement: false, publish_at: null, expires_at: null, placements: [],
+})
+
+export const toDraft = (a: Announcement): AnnouncementDraft => ({
+  type: a.type, visibility: a.visibility, title: a.title, summary: a.summary ?? '', body_html: a.body_html ?? '',
+  organization_id: a.organization_id, audience: a.audience, requires_acknowledgement: a.requires_acknowledgement,
+  publish_at: a.publish_at, expires_at: a.expires_at, placements: a.placements,
+})
+
+/** Client-side list filters (the list endpoint documents no filters). */
+export function filterAnnouncements(list: Announcement[], f: { q: string; status: string; type: string; visibility: string }) {
+  const q = f.q.trim().toLowerCase()
+  return list.filter(a => (f.status === 'all' || a.status === f.status) && (f.type === 'all' || a.type === f.type)
+    && (f.visibility === 'all' || a.visibility === f.visibility)
+    && (!q || a.title.toLowerCase().includes(q) || (a.summary ?? '').toLowerCase().includes(q)))
+}
+
+export const MEDIA_LIMITS = {
+  image: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 10 * 1024 * 1024, label: 'JPEG, PNG or WebP up to 10 MB' },
+  video: { types: ['video/mp4', 'video/webm'], maxBytes: 18 * 1024 * 1024, label: 'MP4 or WebM up to 18 MB' },
+} as const
+
+/** Client-side media checks that mirror the API limits. Returns an error message or null. */
+export function validateMediaFile(file: { type: string; size: number }, variant: MediaVariant, altText: string): string | null {
+  const isImage = (MEDIA_LIMITS.image.types as readonly string[]).includes(file.type)
+  const isVideo = (MEDIA_LIMITS.video.types as readonly string[]).includes(file.type)
+  if (!isImage && !isVideo) return `That file type is not supported. Use ${MEDIA_LIMITS.image.label}, or ${MEDIA_LIMITS.video.label}.`
+  const limit = isImage ? MEDIA_LIMITS.image : MEDIA_LIMITS.video
+  if (file.size > limit.maxBytes) return `That file is too large. ${isImage ? 'Images' : 'Videos'} can be up to ${limit.maxBytes / 1024 / 1024} MB.`
+  if (isVideo && variant !== 'inline') return 'Videos use the “inline” variant. Use “poster” for the video’s cover image.'
+  if (isImage && !altText.trim() && variant !== 'poster') return 'Describe the image for readers who cannot see it (alt text).'
+  return null
+}
+
+export const formatBytes = (n: number | null) => n == null ? '' : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`
+export const pct = (part: number | null, whole: number | null) => part == null || !whole ? null : Math.round((part / whole) * 100)

@@ -31,7 +31,7 @@ export const NAV_GROUPS: { label: string; items: NavigationItem[] }[] = [
     { href: '/notifications', label: 'Notification center', icon: Bell },
   ] },
   { label: 'Engagement', items: [
-    { href: '/announcements', label: 'Announcements', icon: Megaphone, permission: 'admin.announcements.view' },
+    { href: '/announcements', label: 'Announcements', icon: Megaphone, superOnly: true },
     { href: '/webinars', label: 'Webinars', icon: Video, permission: 'admin.webinars.view' },
   ] },
   { label: 'Platform', items: [

@@ -3,96 +3,137 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ExternalLink, FilePlus2, FileText, Loader2, X } from 'lucide-react'
+import { FilePlus2, FileText, Loader2, Pencil, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useDebounce } from '@/hooks/useDebounce'
-import { usePermission } from '@/hooks/usePermission'
-import { createPage, searchPages, type InfoPage } from '../pages-api'
-import { CTA_LABELS, type AnnouncementCta } from '../types'
-import { isSafeExternalUrl, isValidSlug, slugify } from '../lib'
+import { apiErrorMessage } from '@/lib/connectivity'
+import { createPage, pageMediaBase, searchPages, setCta, updatePage } from '../api'
+import { isValidSlug, slugify } from '../lib'
+import { CTA_LABELS, type InfoPage } from '../types'
+import { MediaManager } from './MediaManager'
 import { RichTextEditor } from './RichTextEditor'
 
-type Mode = 'none' | 'existing' | 'new' | 'external'
-const MODES: [Mode, string][] = [['none', 'No button'], ['existing', 'Existing page'], ['new', 'Create new page'], ['external', 'External link']]
-const toCta = (label: string, page: InfoPage): AnnouncementCta => ({ label, destination: { kind: 'page', page_id: page.id, title: page.title, url: page.url } })
-
-interface Props { value: AnnouncementCta | null; onChange: (cta: AnnouncementCta | null) => void; error?: string }
-
-export function CtaPicker({ value, onChange, error }: Props) {
-  const dest = value?.destination
-  const [mode, setMode] = useState<Mode>(!dest || dest.kind === 'none' ? 'none' : dest.kind === 'page' ? 'existing' : 'external')
-  const label = value?.label || CTA_LABELS[0]
-  const choose = (m: Mode) => { setMode(m); if (m === 'none') onChange(null) }
-
-  return <div className="space-y-3">
-    <div role="radiogroup" aria-label="Where should the button lead?" className="flex flex-wrap gap-2">
-      {MODES.map(([m, text]) => <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => choose(m)}
-        className={`rounded-md border px-3 py-1.5 text-sm ${mode === m ? 'border-primary bg-primary/10 font-medium text-primary' : 'text-muted-foreground hover:bg-muted'}`}>{text}</button>)}
-    </div>
-    {mode !== 'none' && <div className="max-w-xs"><label htmlFor="cta-label" className="mb-1.5 block text-xs font-medium">Button label</label>
-      <select id="cta-label" value={label} onChange={e => value && onChange({ ...value, label: e.target.value })} disabled={!value} className="h-9 w-full rounded-md border bg-background px-3 text-sm">
-        {CTA_LABELS.map(l => <option key={l}>{l}</option>)}</select></div>}
-    {mode === 'existing' && <ExistingPage selected={dest?.kind === 'page' ? dest : null} onPick={p => onChange(toCta(label, p))} onClear={() => onChange(null)} />}
-    {mode === 'new' && <NewPage onCreated={p => { onChange(toCta(label, p)); setMode('existing') }} />}
-    {mode === 'external' && <div><label htmlFor="cta-url" className="mb-1.5 block text-xs font-medium">Link address</label>
-      <Input id="cta-url" inputMode="url" placeholder="https://example.com/offer" value={dest?.kind === 'external' ? dest.url : ''}
-        onChange={e => onChange({ label, destination: { kind: 'external', url: e.target.value } })}
-        aria-invalid={dest?.kind === 'external' && !!dest.url && !isSafeExternalUrl(dest.url)} />
-      <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><ExternalLink className="h-3 w-3" />This leads outside EonsFleet and is labelled that way for readers.</p></div>}
-    {error && <p role="alert" className="text-xs text-status-error">{error}</p>}
-  </div>
+interface Props {
+  /** Pages attach to a saved draft, so there is no id until the first save. */
+  announcementId: string | null
+  page: InfoPage | null
+  ctaLabel: string
+  /** Saves the draft if needed and returns its id (null when the draft is not valid yet). */
+  ensureDraft: () => Promise<string | null>
+  onChange: (page: InfoPage | null, ctaLabel: string) => void
+  disabled?: boolean
 }
 
-function ExistingPage({ selected, onPick, onClear }: { selected: { title: string | null; url: string | null } | null; onPick: (p: InfoPage) => void; onClear: () => void }) {
+type Mode = 'idle' | 'existing' | 'new' | 'edit'
+
+export function CtaPicker({ announcementId, page, ctaLabel, ensureDraft, onChange, disabled }: Props) {
+  const [mode, setMode] = useState<Mode>('idle')
+  const [busy, setBusy] = useState(false)
+  const label = ctaLabel || CTA_LABELS[0]
+
+  async function begin(next: 'existing' | 'new') {
+    setBusy(true)
+    try { if (await ensureDraft()) setMode(next) } finally { setBusy(false) }
+  }
+
+  const relabel = useMutation({
+    mutationFn: (next: string) => setCta(announcementId!, page!.id, next).then(() => next),
+    onSuccess: next => onChange(page, next),
+    onError: e => toast.error(apiErrorMessage(e, 'Could not change the button label.')),
+  })
+  const clear = useMutation({
+    mutationFn: () => setCta(announcementId!, null),
+    onSuccess: () => { onChange(null, ''); setMode('idle') },
+    onError: e => toast.error(apiErrorMessage(e, 'Could not remove the page link.')),
+  })
+
+  return <fieldset disabled={disabled} className="space-y-3">
+    {page && mode !== 'edit' && <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+        <span className="flex min-w-0 items-center gap-2"><FileText className="h-4 w-4 shrink-0 text-primary" />
+          <span className="truncate font-medium">{page.title}</span><span className="truncate text-xs text-muted-foreground">/{page.slug}</span>
+          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs capitalize">{page.status}</span></span>
+        <span className="flex shrink-0 gap-1">
+          <Button type="button" size="sm" variant="ghost" onClick={() => setMode('edit')}><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit page</Button>
+          <Button type="button" size="sm" variant="ghost" aria-label="Remove the page link" onClick={() => clear.mutate()} disabled={clear.isPending}><X className="h-4 w-4" /></Button></span>
+      </div>
+      <div className="max-w-xs"><label htmlFor="cta-label" className="mb-1.5 block text-xs font-medium">Button label</label>
+        <select id="cta-label" value={label} onChange={e => relabel.mutate(e.target.value)} className="h-9 w-full rounded-md border bg-background px-3 text-sm">
+          {CTA_LABELS.map(l => <option key={l}>{l}</option>)}</select></div>
+      {page.status === 'draft' && <p className="text-xs text-muted-foreground">This page is a draft. It is published automatically when the announcement is published.</p>}
+    </div>}
+
+    {!page && mode === 'idle' && <div className="space-y-2">
+      <p className="text-sm text-muted-foreground">No button. The announcement shows without a link.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void begin('existing')}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Use an existing page</Button>
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void begin('new')}><FilePlus2 className="mr-2 h-4 w-4" />Create a new page</Button></div>
+      {!announcementId && <p className="text-xs text-muted-foreground">Pages attach to a saved draft, so choosing one saves your draft first.</p>}
+    </div>}
+
+    {!page && mode === 'existing' && announcementId && <ExistingPage announcementId={announcementId} label={label}
+      onPick={p => { onChange(p, label); setMode('idle') }} onCancel={() => setMode('idle')} />}
+    {!page && mode === 'new' && announcementId && <PageForm announcementId={announcementId} label={label}
+      onSaved={p => { onChange(p, label); setMode('edit') }} onCancel={() => setMode('idle')} />}
+    {page && mode === 'edit' && announcementId && <PageForm announcementId={announcementId} label={label} page={page}
+      onSaved={p => { onChange(p, label); setMode('idle') }} onCancel={() => setMode('idle')} />}
+  </fieldset>
+}
+
+function ExistingPage({ announcementId, label, onPick, onCancel }: { announcementId: string; label: string; onPick: (p: InfoPage) => void; onCancel: () => void }) {
   const [q, setQ] = useState('')
   const dq = useDebounce(q, 250)
-  const { data, isFetching, isError } = useQuery({ queryKey: ['announcement-pages', dq], queryFn: () => searchPages(dq), enabled: !selected, staleTime: 15_000 })
-  if (selected) return <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2 text-sm">
-    <span className="flex min-w-0 items-center gap-2"><FileText className="h-4 w-4 shrink-0 text-primary" /><span className="truncate font-medium">{selected.title}</span><span className="truncate text-xs text-muted-foreground">{selected.url}</span></span>
-    <Button type="button" size="sm" variant="ghost" onClick={onClear} aria-label="Choose a different page"><X className="h-4 w-4" /></Button></div>
+  const { data, isFetching, isError } = useQuery({ queryKey: ['announcement-pages', announcementId, dq], queryFn: () => searchPages(announcementId, dq), staleTime: 15_000 })
+  const pick = useMutation({
+    mutationFn: (p: InfoPage) => setCta(announcementId, p.id, label).then(() => p),
+    onSuccess: p => { toast.success(`Linked to “${p.title}”`); onPick({ ...p, cta_label: label }) },
+    onError: e => toast.error(apiErrorMessage(e, 'That page cannot be used for this announcement.')),
+  })
   return <div className="space-y-2">
-    <Input aria-label="Search pages" placeholder="Search pages by title…" value={q} onChange={e => setQ(e.target.value)} />
-    <ul aria-label="Pages" className="max-h-48 divide-y overflow-y-auto rounded-md border">
+    <div className="flex gap-2"><Input aria-label="Search pages" placeholder="Search pages by title…" value={q} onChange={e => setQ(e.target.value)} autoFocus />
+      <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button></div>
+    <ul aria-label="Pages" className="max-h-52 divide-y overflow-y-auto rounded-md border">
       {isFetching && <li className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Searching…</li>}
       {isError && <li className="px-3 py-2 text-sm text-status-error">Could not load pages.</li>}
-      {!isFetching && !isError && !data?.length && <li className="px-3 py-2 text-sm text-muted-foreground">No pages found. Use “Create new page” instead.</li>}
-      {data?.map(p => <li key={p.id}><button type="button" onClick={() => onPick(p)} className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted">
-        <span className="min-w-0"><span className="block truncate font-medium">{p.title}</span><span className="block truncate text-xs text-muted-foreground">{p.url}</span></span>
+      {!isFetching && !isError && !data?.length && <li className="px-3 py-2 text-sm text-muted-foreground">No matching pages. Create a new one instead.</li>}
+      {data?.map(p => <li key={p.id}><button type="button" disabled={pick.isPending} onClick={() => pick.mutate(p)} className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-60">
+        <span className="min-w-0"><span className="block truncate font-medium">{p.title}</span><span className="block truncate text-xs text-muted-foreground">/{p.slug}</span></span>
         <span className="shrink-0 text-xs capitalize text-muted-foreground">{p.status}</span></button></li>)}
     </ul></div>
 }
 
-function NewPage({ onCreated }: { onCreated: (p: InfoPage) => void }) {
-  const canPublishPage = usePermission('admin.pages.publish')
-  const [title, setTitle] = useState('')
-  const [slug, setSlug] = useState('')
-  const [slugTouched, setSlugTouched] = useState(false)
-  const [body, setBody] = useState('')
-  const [status, setStatus] = useState<'draft' | 'published'>('draft')
+function PageForm({ announcementId, label, page, onSaved, onCancel }: { announcementId: string; label: string; page?: InfoPage; onSaved: (p: InfoPage) => void; onCancel: () => void }) {
+  const editing = !!page
+  const [title, setTitle] = useState(page?.title ?? '')
+  const [slug, setSlug] = useState(page?.slug ?? '')
+  const [slugTouched, setSlugTouched] = useState(editing)
+  const [body, setBody] = useState(page?.body_html ?? '')
   const [tried, setTried] = useState(false)
   const effectiveSlug = slugTouched ? slug : slugify(title)
   const problems = { title: !title.trim() && 'Add a page title.', slug: !isValidSlug(effectiveSlug) && 'Use lowercase letters, numbers and hyphens.', body: !body.trim() && 'Add the page content.' }
-  const create = useMutation({
-    mutationFn: () => createPage({ title: title.trim(), slug: effectiveSlug, body, status: canPublishPage ? status : 'draft' }),
-    onSuccess: p => { toast.success(`Page “${p.title}” created and linked`); onCreated(p) },
-    onError: () => toast.error('Could not create the page. The slug may already be in use.'),
+
+  const save = useMutation({
+    mutationFn: () => editing
+      ? updatePage(announcementId, page!.id, { title: title.trim(), slug: effectiveSlug, body_html: body })
+      : createPage(announcementId, { title: title.trim(), slug: effectiveSlug, body_html: body, cta_label: label }),
+    onSuccess: p => { toast.success(editing ? 'Page updated' : `Page “${p.title}” created and linked`); onSaved({ ...p, media: p.media.length ? p.media : page?.media ?? [] }) },
+    onError: e => toast.error(apiErrorMessage(e, 'Could not save the page. The slug may already be in use.')),
   })
-  const submit = () => { setTried(true); if (!Object.values(problems).some(Boolean)) create.mutate() }
+  const submit = () => { setTried(true); if (!Object.values(problems).some(Boolean)) save.mutate() }
   const err = (k: keyof typeof problems) => tried && problems[k] ? <p role="alert" className="mt-1 text-xs text-status-error">{problems[k]}</p> : null
 
-  return <fieldset className="space-y-3 rounded-lg border bg-muted/20 p-4">
-    <legend className="flex items-center gap-1.5 px-1 text-sm font-medium"><FilePlus2 className="h-4 w-4" />New information page</legend>
-    <p className="text-xs text-muted-foreground">No address needed. The button links to this page automatically once it is created.</p>
+  return <div className="space-y-3 rounded-lg border bg-muted/20 p-4" role="group" aria-label={editing ? 'Edit information page' : 'New information page'}>
+    <p className="flex items-center gap-1.5 text-sm font-medium"><FilePlus2 className="h-4 w-4" />{editing ? 'Edit page' : 'New information page'}</p>
+    {!editing && <p className="text-xs text-muted-foreground">No address needed. It is saved as a draft and linked to this announcement automatically.</p>}
     <div><label htmlFor="np-title" className="mb-1.5 block text-xs font-medium">Page title</label><Input id="np-title" value={title} onChange={e => setTitle(e.target.value)} aria-invalid={tried && !!problems.title} />{err('title')}</div>
     <div><label htmlFor="np-slug" className="mb-1.5 block text-xs font-medium">URL slug</label>
       <div className="flex items-center gap-1 text-sm"><span className="text-muted-foreground">/</span><Input id="np-slug" value={effectiveSlug} onChange={e => { setSlugTouched(true); setSlug(slugify(e.target.value)) }} aria-invalid={tried && !!problems.slug} /></div>{err('slug')}</div>
-    <div><span className="mb-1.5 block text-xs font-medium" id="np-body-label">Page content</span><RichTextEditor value={body} onChange={setBody} label="Page content" invalid={tried && !!problems.body} />{err('body')}</div>
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><label htmlFor="np-status" className="mb-1.5 block text-xs font-medium">Save as</label>
-        <select id="np-status" value={canPublishPage ? status : 'draft'} disabled={!canPublishPage} onChange={e => setStatus(e.target.value as 'draft' | 'published')} className="h-9 rounded-md border bg-background px-3 text-sm">
-          <option value="draft">Draft</option><option value="published">Published</option></select>
-        {!canPublishPage && <p className="mt-1 text-xs text-muted-foreground">You can save drafts only.</p>}</div>
-      <Button type="button" onClick={submit} disabled={create.isPending}>{create.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Create page &amp; use it</Button>
-    </div></fieldset>
+    <div><span className="mb-1.5 block text-xs font-medium">Page content</span><RichTextEditor value={body} onChange={setBody} label="Page content" invalid={tried && !!problems.body} />{err('body')}</div>
+    {editing && <div><span className="mb-1.5 block text-xs font-medium">Page images and video</span><MediaManager base={pageMediaBase(announcementId, page!.id)} label="Page media" /></div>}
+    {!editing && <p className="text-xs text-muted-foreground">You can add images and video to the page right after it is created.</p>}
+    <div className="flex justify-end gap-2">
+      <Button type="button" variant="ghost" onClick={onCancel}>{editing ? 'Close' : 'Cancel'}</Button>
+      <Button type="button" onClick={submit} disabled={save.isPending}>{save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{editing ? 'Save page' : 'Create page & use it'}</Button></div>
+  </div>
 }
