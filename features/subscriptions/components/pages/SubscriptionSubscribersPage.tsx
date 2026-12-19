@@ -11,7 +11,7 @@ import { toast } from 'sonner'
 import {
   Users, Search, MoreHorizontal, Eye, RefreshCw, Pencil,
   CheckCircle2, XCircle, Clock, Car, CreditCard, ArrowRightLeft, Ban,
-  UploadCloud, Download, Gift, Percent,
+  UploadCloud, Download, Gift, Percent, RotateCcw,
 } from 'lucide-react'
 
 import { DataTable }     from '@/components/shared/DataTable'
@@ -34,7 +34,7 @@ import {
   listSubscribers, getSubscription, getSubscriptionTransactions,
   listPlans, updateSubscription, changeOrganizationPlan, extendPocSubscription,
   getOrganizationBillingHistory, retryLotRenewal, cancelSubscriptionImmediately,
-  importLegacyAssets, validateLegacyAssets, convertPocToProduction, revertOrganizationToPoc,
+  importLegacyAssets, validateLegacyAssets, convertPocToProduction, revertOrganizationToPoc, restorePoc,
   anonymizeOrganization, issueCreditNote, createDiscount, refundTransaction,
   type CreateDiscountPayload,
 } from '@/features/subscriptions/api'
@@ -577,6 +577,54 @@ function RevertToPocForm({
   )
 }
 
+/** The API explains why a restore is refused (converted, already live, ...); show that, not a generic failure. */
+function restoreErrorMessage(error: unknown): string {
+  const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message
+  return message ?? 'Restore POC failed'
+}
+
+function RestorePocForm({
+  subscription,
+  saving,
+  onSubmit,
+}: {
+  subscription: Subscription
+  saving: boolean
+  onSubmit: (payload: { evaluation_days: number; reason: string }) => void
+}) {
+  const [evaluationDays, setEvaluationDays] = useState('30')
+  const [reason, setReason] = useState('')
+
+  return (
+    <form
+      className="space-y-4 px-5"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSubmit({ evaluation_days: Number(evaluationDays), reason: reason.trim() })
+      }}
+    >
+      <div className="rounded-lg border bg-muted/30 p-3">
+        <p className="text-sm font-medium">{subscription.organization?.name ?? 'Organization'}</p>
+        <p className="text-xs text-muted-foreground">
+          Reactivates this POC on {subscription.plan?.name ?? 'its plan'} with a fresh evaluation window,
+          including after the grace period. The one-time extension is not used up.
+        </p>
+      </div>
+      <div className="space-y-2">
+        <Label>Evaluation Days</Label>
+        <Input type="number" min={1} max={365} value={evaluationDays} onChange={(e) => setEvaluationDays(e.target.value)} required />
+      </div>
+      <div className="space-y-2">
+        <Label>Reason</Label>
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this POC being restored?" maxLength={500} required />
+      </div>
+      <Button type="submit" disabled={saving || !reason.trim() || Number(evaluationDays) < 1}>
+        {saving ? 'Restoring...' : 'Restore POC'}
+      </Button>
+    </form>
+  )
+}
+
 function AnonymizeConfirmForm({
   subscription,
   saving,
@@ -1042,6 +1090,7 @@ export default function SubscribersPage() {
   const [legacyImportSub, setLegacyImportSub] = useState<Subscription | null>(null)
   const [convertPocSub, setConvertPocSub] = useState<Subscription | null>(null)
   const [revertPocSub, setRevertPocSub] = useState<Subscription | null>(null)
+  const [restorePocSub, setRestorePocSub] = useState<Subscription | null>(null)
   const [anonymizeSub, setAnonymizeSub] = useState<Subscription | null>(null)
   const canManageMoney = usePermission('admin.billing.money')
   const canManageCatalog = usePermission('admin.billing.manage_catalog')
@@ -1155,6 +1204,20 @@ export default function SubscribersPage() {
       setRevertPocSub(null)
     },
     onError: () => toast.error('Revert to POC failed'),
+  })
+
+  const restorePocMutation = useMutation({
+    mutationFn: ({
+      sub, payload,
+    }: { sub: Subscription; payload: { evaluation_days: number; reason: string } }) =>
+      restorePoc(sub.organization.id, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['subscribers'] })
+      qc.invalidateQueries({ queryKey: ['organization-billing-history'] })
+      toast.success('POC restored')
+      setRestorePocSub(null)
+    },
+    onError: (error) => toast.error(restoreErrorMessage(error)),
   })
 
   const anonymizeMutation = useMutation({
@@ -1292,6 +1355,11 @@ export default function SubscribersPage() {
               {canManageCatalog && sub.subscription_type === 'poc' && (
                 <DropdownMenuItem onClick={() => setConvertPocSub(sub)}>
                   <ArrowRightLeft className="mr-2 h-4 w-4" /> Convert POC → Production
+                </DropdownMenuItem>
+              )}
+              {canManageCatalog && sub.subscription_type === 'poc' && (sub.status === 'expired' || sub.status === 'canceled') && (
+                <DropdownMenuItem onClick={() => setRestorePocSub(sub)}>
+                  <RotateCcw className="mr-2 h-4 w-4" /> Restore POC
                 </DropdownMenuItem>
               )}
               {canManageCatalog && sub.subscription_type !== 'poc' && (
@@ -1544,6 +1612,23 @@ export default function SubscribersPage() {
               onSubmit={(payload) => revertPocMutation.mutate({ sub: revertPocSub, payload })}
             />
           )
+        )}
+      </SlideOver>
+
+      <SlideOver
+        open={!!restorePocSub}
+        onOpenChange={(o) => !o && setRestorePocSub(null)}
+        title="Restore POC"
+        description={restorePocSub ? `${restorePocSub.organization?.name ?? 'Organization'} · reactivates an expired evaluation` : undefined}
+        width="lg"
+      >
+        {restorePocSub && (
+          <RestorePocForm
+            key={restorePocSub.id}
+            subscription={restorePocSub}
+            saving={restorePocMutation.isPending}
+            onSubmit={(payload) => restorePocMutation.mutate({ sub: restorePocSub, payload })}
+          />
         )}
       </SlideOver>
 
