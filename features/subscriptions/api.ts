@@ -505,6 +505,14 @@ export const convertPocToProduction = async (
   return data.data
 }
 
+/** Bring an expired or cancelled PoC back to an active evaluation window (works after grace). */
+export const restorePoc = async (
+  organizationId: string | number,
+  payload: { evaluation_days?: number; reason: string }
+): Promise<void> => {
+  await api.post(`/admins/billing/organizations/${organizationId}/poc/restore`, payload)
+}
+
 export const revertOrganizationToPoc = async (
   organizationId: string | number,
   payload: { plan_id: string | number; evaluation_days?: number; reason: string }
