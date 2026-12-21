@@ -116,7 +116,7 @@ export function FleetSummary() {
           {data.source === 'live' && <>Live figures as at <Timestamp value={data.captured_at} />. </>}
           {data.source === 'snapshot' && !missingSnapshot && <>Saved snapshot for {data.date}, taken <Timestamp value={data.captured_at} />. </>}
           {missingSnapshot && <>No snapshot was saved for {data.date}. </>}
-          Online includes delayed trackers. Signal lost counts as offline. Offline % covers vehicles with a tracker.
+          Online includes delayed and signal lost trackers. Offline % covers vehicles with a tracker.
         </p>
       )}
 
