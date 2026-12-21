@@ -1,6 +1,5 @@
 'use client'
 
-import { useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -14,6 +13,7 @@ import { createDevice, updateDevice, listHardware } from '@/features/devices/api
 import { cn } from '@/lib/utils'
 import type { Device } from '@/types/api'
 import { listOrganizations } from '@/features/organizations/api'
+import { composePhone, isValidPhone, maxNationalDigits, nationalFrom, parseEntry } from '@/features/devices/phone'
 
 // ─── Countries ────────────────────────────────────────────────────────────────
 
@@ -86,7 +86,8 @@ const COUNTRY_OPTIONS = COUNTRIES.map((c) => ({
 export const createDeviceSchema = z.object({
   device_id:       z.string().min(6, 'IMEI / serial is required (min 6 chars)'),
   hardware_id:     z.string().min(1, 'Hardware model is required'),
-  phone_number:    z.string().min(1, 'Phone number is required'),
+  // Always a full international number (+<code><digits>); the form builds it from the locked code and the digits typed.
+  phone_number:    z.string().min(1, 'Phone number is required').refine(isValidPhone, 'Enter a valid phone number'),
   country:         z.string().min(1, 'Country is required'),
   organization_id: z.string().min(1, 'Organization is required'),
 })
@@ -114,7 +115,6 @@ export function DeviceCreateForm({
   device, onSuccess, onCancel, imei, organization, submitLabel = 'Create Device', cancelLabel = 'Cancel', busy = false, className = 'px-5',
 }: DeviceCreateFormProps) {
   const qc = useQueryClient()
-  const prevDialRef = useRef<string>('')
   const isEdit = !!device
   // A vehicle references its tracker by IMEI, so the API refuses to change the
   // IMEI or organization while the device is on a vehicle.
@@ -152,19 +152,27 @@ export function DeviceCreateForm({
   const selectedCountry = useWatch({ control, name: 'country' }) ?? ''
   const selectedOrganization = useWatch({ control, name: 'organization_id' }) ?? ''
 
+  const selectedPhone = useWatch({ control, name: 'phone_number' }) ?? ''
+  const country = COUNTRIES.find((c) => c.code === selectedCountry)
+  const dial = country?.dial ?? ''
+  const national = nationalFrom(selectedPhone, dial)
+
+  // The dial code is a fixed prefix beside the input. It changes only when the country does, and the
+  // digits already entered are kept. (A different country's code cannot be typed into the input.)
   const handleCountryChange = (code: string) => {
     setValue('country', code, { shouldValidate: true })
-    const country = COUNTRIES.find((c) => c.code === code)
-    if (!country) return
-    const newDial  = country.dial
-    const prevDial = prevDialRef.current
-    const phone    = getValues('phone_number') ?? ''
-    if (phone === '' || phone === prevDial) {
-      setValue('phone_number', newDial, { shouldValidate: true })
-    } else if (prevDial && phone.startsWith(prevDial)) {
-      setValue('phone_number', newDial + phone.slice(prevDial.length), { shouldValidate: true })
-    }
-    prevDialRef.current = newDial
+    const next = COUNTRIES.find((c) => c.code === code)
+    if (!next) return
+    const kept = nationalFrom(getValues('phone_number'), country?.dial ?? next.dial)
+    setValue('phone_number', composePhone(next.dial, kept.slice(0, maxNationalDigits(next.dial))), { shouldValidate: !!kept })
+  }
+  // Digits only. A pasted international number loses its code, and may switch the country.
+  const handlePhoneInput = (raw: string) => {
+    const result = parseEntry(raw, COUNTRIES, country)
+    const target = result.country ?? country
+    if (!target) return
+    if (result.country && result.country.code !== selectedCountry) setValue('country', result.country.code, { shouldValidate: true })
+    setValue('phone_number', composePhone(target.dial, result.national), { shouldValidate: true })
   }
 
   const mutation = useMutation({
@@ -223,8 +231,24 @@ export function DeviceCreateForm({
       </div>
 
       <div className="space-y-1.5">
-        <Label>SIM / Phone Number *</Label>
-        <Input {...register('phone_number')} placeholder="+234…" />
+        <Label htmlFor="device-phone">SIM / Phone Number *</Label>
+        <div className={cn('flex h-9 w-full overflow-hidden rounded-md border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30', errors.phone_number && 'border-destructive', !country && 'opacity-60')}>
+          <span id="device-phone-code" className="flex shrink-0 select-none items-center border-r bg-muted px-3 text-sm tabular-nums text-muted-foreground">{dial || '+'}</span>
+          <input
+            id="device-phone"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="off"
+            aria-describedby="device-phone-code"
+            aria-invalid={!!errors.phone_number}
+            disabled={!country}
+            value={national}
+            onChange={(e) => handlePhoneInput(e.target.value)}
+            maxLength={country ? maxNationalDigits(country.dial) + 12 : undefined}
+            placeholder={country ? '8012345678' : 'Select a country first'}
+            className="min-w-0 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed md:text-sm"
+          />
+        </div>
         {errors.phone_number && <p className="text-xs text-destructive">{errors.phone_number.message}</p>}
       </div>
 

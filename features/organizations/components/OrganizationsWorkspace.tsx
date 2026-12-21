@@ -9,6 +9,7 @@ import { useDebounce } from '@/hooks/useDebounce'
 
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { type ColumnDef } from '@tanstack/react-table'
 import { toast } from 'sonner'
@@ -132,7 +133,7 @@ export default function OrganizationsPage() {
               {org.name?.[0] ?? '?'}
             </div>
             <div className="min-w-0">
-              <p className="max-w-72 whitespace-normal break-words font-medium text-foreground">{org.name}</p>
+              <Link href={`/organizations/${org.id}`} className="block max-w-72 whitespace-normal break-words font-medium text-foreground hover:text-primary hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{org.name}</Link>
               {(org.identifier || org.onboarding_source) && (
                 <p className="text-xs text-muted-foreground">
                   {[org.identifier, onboardingSourceLabel(org.onboarding_source)].filter(Boolean).join(' · ')}
@@ -150,8 +151,13 @@ export default function OrganizationsPage() {
         const org = row.original
         return (
           <div className="min-w-0">
-            <p className="truncate text-sm">{org.owner_name ?? '—'}</p>
-            <p className="truncate text-xs text-muted-foreground">{org.owner_email ?? org.email ?? '—'}</p>
+            {org.owner_name && <p className="truncate text-sm">{org.owner_name}</p>}
+            {(() => {
+              const email = org.owner_email ?? org.email
+              if (!email) return org.owner_name ? null : <span className="text-muted-foreground">—</span>
+              // Without an owner name the organization's contact email is the only line, so it reads as the main text.
+              return <p className={org.owner_name ? 'truncate text-xs text-muted-foreground' : 'truncate text-sm'} title={org.owner_email ? undefined : 'Organization contact email'}>{email}</p>
+            })()}
           </div>
         )
       },
