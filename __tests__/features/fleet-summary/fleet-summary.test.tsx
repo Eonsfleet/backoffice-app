@@ -9,7 +9,7 @@ vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(w
 vi.mock('@/lib/api/client', () => ({ api: { get: vi.fn() } }))
 
 const connectivity = { online: 8, delayed: 1, signal_lost: 4, offline: 2, dormant: 1, not_connected: 0 }
-const counts = { total_assets: 17, without_tracker: 1, online: 9, offline: 7, offline_percentage: 43.8 }
+const counts = { total_assets: 17, without_tracker: 1, online: 13, offline: 3, offline_percentage: 18.8 }
 const respond = (data: object) => vi.mocked(api.get).mockResolvedValue({ data: { data: {
   source: 'live', date: '2026-12-21', captured_at: '2026-12-21T12:00:00+01:00',
   totals: { ...counts, organizations: 1 },
@@ -28,7 +28,7 @@ describe('fleet summary', () => {
     respond({})
     show()
     expect((await screen.findByRole('link', { name: 'Subcity' })).getAttribute('href')).toBe('/organizations/9044597')
-    expect(screen.getAllByText('43.8%').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('18.8%').length).toBeGreaterThan(0)
     expect(lastParams()).toMatchObject({ sort: 'offline_percentage', direction: 'desc', page: 1, per_page: 25 })
     expect(lastParams().date).toBeUndefined()
   })
