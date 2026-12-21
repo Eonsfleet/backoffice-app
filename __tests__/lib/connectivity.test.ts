@@ -9,7 +9,7 @@ describe('connectivity helpers', () => {
   })
   it('builds the preview sentence', () => {
     expect(previewSentence({ delayed_after_minutes: 2, signal_lost_after_minutes: 10, offline_after_minutes: 120 }, 30))
-      .toBe('Online up to 2 min, Delayed to 10 min, Signal lost to 2 h, then Offline; Dormant after 30 days')
+      .toBe('Online up to 2 min, Delayed to 10 min, Signal lost to 2 h (still online), then Offline; Dormant after 30 days')
   })
   it('ignores missing or unknown connectivity and falls back', () => {
     expect(normalizeConnectivity(undefined)).toBeNull()
