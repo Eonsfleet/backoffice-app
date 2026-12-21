@@ -10,6 +10,7 @@ export const NAV_GROUPS: { label: string; items: NavigationItem[] }[] = [
   { label: 'Customers', items: [
     { href: '/organizations', label: 'Organizations', icon: Building2, permission: 'admin.organizations.view' },
     { href: '/customer-health', label: 'Customer health', icon: BarChart3, permission: 'admin.organizations.view' },
+    { href: '/fleet-summary', label: 'Fleet summary', icon: Truck, permission: 'admin.organizations.view' },
     { href: '/organization-requests', label: 'Onboarding requests', icon: ClipboardList, permission: 'admin.organizations.manage' },
     { href: '/users', label: 'Customer users', icon: Users, superOnly: true },
   ] },

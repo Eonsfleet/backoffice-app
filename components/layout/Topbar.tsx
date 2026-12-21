@@ -36,6 +36,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/notification-templates': 'Notification templates',
   '/dashboard':               'Platform overview',
   '/customer-health': 'Customer health',
+  '/fleet-summary': 'Fleet summary',
   '/organizations':           'Organizations',
   '/organization-requests':   'Organization Requests',
   '/devices':                 'Devices',
