@@ -13,7 +13,7 @@ export interface ConnectivityMeta {
 export const CONNECTIVITY_META: Record<ConnectivityStateKey, ConnectivityMeta> = {
   online: { label: 'Online', tone: 'success', hint: 'Reporting normally.', needsAttention: false },
   delayed: { label: 'Delayed', tone: 'success', hint: 'Quieter than usual but still counted as online.', needsAttention: false },
-  signal_lost: { label: 'Signal lost', tone: 'warning', hint: 'Likely no coverage, no SIM data or a power interruption. It may recover on its own.', needsAttention: true },
+  signal_lost: { label: 'Signal lost', tone: 'warning', hint: 'Likely no coverage, no SIM data or a power interruption. Still counted as online; it goes offline only after the offline window.', needsAttention: true },
   offline: { label: 'Offline', tone: 'error', hint: 'Silent beyond the offline window. Needs follow-up.', needsAttention: true },
   dormant: { label: 'Dormant', tone: 'neutral', hint: 'Silent for weeks. Excluded from uptime figures.', needsAttention: true },
   not_connected: { label: 'Not yet connected', tone: 'neutral', hint: 'Has never reported, for example a fresh install. Not an incident.', needsAttention: false },
@@ -33,7 +33,7 @@ export function normalizeConnectivity(raw: unknown): Connectivity | null {
   return {
     state: r.state,
     label: typeof r.label === 'string' && r.label ? r.label : CONNECTIVITY_META[r.state].label,
-    is_online: typeof r.is_online === 'boolean' ? r.is_online : r.state === 'online' || r.state === 'delayed',
+    is_online: typeof r.is_online === 'boolean' ? r.is_online : r.state === 'online' || r.state === 'delayed' || r.state === 'signal_lost',
     last_seen_at: r.last_seen_at ?? null,
     silent_minutes: typeof r.silent_minutes === 'number' ? r.silent_minutes : null,
     silent_for: r.silent_for ?? null,
@@ -73,7 +73,7 @@ export interface ConnectivityMinutes {
 }
 
 export function previewSentence(t: ConnectivityMinutes, dormantAfterDays?: number | null): string {
-  const base = `Online up to ${formatMinutes(t.delayed_after_minutes)}, Delayed to ${formatMinutes(t.signal_lost_after_minutes)}, Signal lost to ${formatMinutes(t.offline_after_minutes)}, then Offline`
+  const base = `Online up to ${formatMinutes(t.delayed_after_minutes)}, Delayed to ${formatMinutes(t.signal_lost_after_minutes)}, Signal lost to ${formatMinutes(t.offline_after_minutes)} (still online), then Offline`
   return dormantAfterDays != null ? `${base}; Dormant after ${dormantAfterDays} ${dormantAfterDays === 1 ? 'day' : 'days'}` : base
 }
 

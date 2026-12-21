@@ -257,7 +257,7 @@ export function DashboardAnalytics() {
                 <StatRow label="Online" value={device?.summary.online} icon={Wifi} tone="green" />
                 <StatRow label="Offline" value={device?.summary.offline} icon={WifiOff} tone="red" />
                 {device?.summary.connectivity && <>
-                  <StatRow label="Signal lost" value={device.summary.connectivity.signal_lost} icon={WifiOff} tone="amber" />
+                  <StatRow label="Signal lost (in Online)" value={device.summary.connectivity.signal_lost} icon={WifiOff} tone="amber" />
                   <StatRow label="Dormant" value={device.summary.connectivity.dormant} icon={WifiOff} tone="blue" />
                   <StatRow label="Not yet connected" value={device.summary.connectivity.not_connected} icon={CircleDashed} tone="blue" />
                 </>}
