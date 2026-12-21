@@ -49,6 +49,9 @@ type RawLocation = {
     altitude?: number | null
     accuracy?: number | null
     timestamp?: string | null
+    timestamp_utc?: string | null
+    gps_datetime?: string | null
+    timestamp_local?: string | null
   }
 } | null | unknown[]
 
@@ -82,7 +85,9 @@ function normalizeLocation(raw: RawLocation): VehicleLocation | null {
     heading:   ((attrs.heading ?? attrs.angle) as number) ?? null,
     altitude:  (attrs.altitude as number) ?? null,
     accuracy:  (attrs.accuracy as number) ?? null,
-    timestamp: ((attrs.timestamp ?? attrs.last_packet_received_at ?? attrs.created_at) as string) ?? null,
+    // The position's own time first. The detail API names it timestamp_utc / gps_datetime /
+    // timestamp_local; older shapes used timestamp. Packet and creation times are last resorts.
+    timestamp: ((attrs.timestamp ?? attrs.timestamp_utc ?? attrs.gps_datetime ?? attrs.timestamp_local ?? attrs.last_packet_received_at ?? attrs.created_at) as string) ?? null,
   }
 }
 
@@ -97,7 +102,7 @@ function normalizeDriver(raw: RawDriver): Vehicle['driver'] {
   }
 }
 
-function normalizeVehicle(raw: RawVehicle): Vehicle {
+export function normalizeVehicle(raw: RawVehicle): Vehicle {
   const a = raw.attributes
   const rel = raw.relationships ?? {}
 

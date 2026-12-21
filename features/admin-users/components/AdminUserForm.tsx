@@ -22,20 +22,24 @@ export type AdminUserFormValues = z.infer<typeof schema>
 
 interface AdminUserFormProps {
   user?:     AdminUser | null
-  roles:     Role[]
+  /** Role choices. Not needed when `fixedRole` is set. */
+  roles?:    Role[]
+  /** Assign this role automatically and hide the role selector (e.g. inviting an installer). */
+  fixedRole?: string
+  submitLabel?: string
   onSubmit:  (v: AdminUserFormValues) => void
   isPending: boolean
   onCancel:  () => void
 }
 
-export function AdminUserForm({ user, roles, onSubmit, isPending, onCancel }: AdminUserFormProps) {
+export function AdminUserForm({ user, roles = [], fixedRole, submitLabel, onSubmit, isPending, onCancel }: AdminUserFormProps) {
   const { register, handleSubmit, setValue, control, formState: { errors } } = useForm<AdminUserFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       name:         user?.name  ?? '',
       email:        user?.email ?? '',
       phone_number: user?.phone_number ?? '',
-      role:         user?.role  ?? '',
+      role:         fixedRole ?? user?.role ?? '',
     },
   })
 
@@ -46,19 +50,20 @@ export function AdminUserForm({ user, roles, onSubmit, isPending, onCancel }: Ad
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 px-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label>Full Name *</Label>
-          <Input {...register('name')} placeholder="John Doe" />
+          <Label htmlFor="au-name">Full Name *</Label>
+          <Input id="au-name" {...register('name')} placeholder="John Doe" />
           {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
         </div>
         <div className="space-y-1.5">
-          <Label>Phone Number</Label>
-          <Input {...register('phone_number')} placeholder="+2348120734527" />
+          <Label htmlFor="au-phone">Phone Number</Label>
+          <Input id="au-phone" {...register('phone_number')} placeholder="+2348120734527" />
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <Label>Email *</Label>
+        <Label htmlFor="au-email">Email *</Label>
         <Input
+          id="au-email"
           {...register('email')}
           type="email"
           placeholder="john@eonsfleet.com"
@@ -68,6 +73,7 @@ export function AdminUserForm({ user, roles, onSubmit, isPending, onCancel }: Ad
         {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
       </div>
 
+      {!fixedRole && (
       <div className="space-y-1.5">
         <Label>Role *</Label>
         <SearchableSelect
@@ -79,6 +85,7 @@ export function AdminUserForm({ user, roles, onSubmit, isPending, onCancel }: Ad
         />
         {errors.role && <p className="text-xs text-destructive">{errors.role.message}</p>}
       </div>
+      )}
 
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
@@ -86,7 +93,7 @@ export function AdminUserForm({ user, roles, onSubmit, isPending, onCancel }: Ad
         </Button>
         <Button type="submit" disabled={isPending}>
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {user ? 'Save Changes' : 'Invite Admin'}
+          {submitLabel ?? (user ? 'Save Changes' : 'Invite Admin')}
         </Button>
       </div>
     </form>
