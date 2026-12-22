@@ -1,0 +1,22 @@
+# Daily dependency audit. It reports; it is not part of any deployment, so it can
+# never stop or delay one. A red run means an advisory needs attention.
+name: security-audit
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: npm audit (production dependencies, high and critical)
+        run: npm audit --package-lock-only --omit=dev --audit-level=high

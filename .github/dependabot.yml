@@ -1,0 +1,10 @@
+# Security updates arrive as pull requests as soon as an advisory is published
+# (turn on "Dependabot security updates" in the repository settings). The limit of
+# 0 switches off routine version bumps, so only security updates are raised.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "daily"
+    open-pull-requests-limit: 0
