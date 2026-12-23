@@ -138,6 +138,7 @@ export function normalizeVehicle(raw: RawVehicle): Vehicle {
     last_odometer_value: (a.last_odometer_value as string) ?? null,
     status:              (a.status as string) ?? 'unknown',
     created_at:          (a.created_at as string) ?? undefined,
+    deleted_at:          (a.deleted_at as string | null) ?? null,
     organization:        org,
     driver:              normalizeDriver(rel.current_driver as RawDriver),
     current_location:    normalizeLocation(rel.current_location as RawLocation) ?? normalizeLocation({
@@ -170,6 +171,33 @@ export const listVehicles = async (
       total:        pg?.total     ?? raw.length,
     },
   }
+}
+
+export const listDeletedVehicles = async (
+  params?: VehicleFilters
+): Promise<PaginatedResponse<Vehicle>> => {
+  const { data: res } = await api.get('/admin/vehicles/deleted', { params })
+  const inner = res.data
+  const raw: RawVehicle[] = inner?.vehicles ?? []
+  const pg = inner?.pagination
+
+  return {
+    data: raw.map(normalizeVehicle),
+    meta: {
+      current_page: pg?.current   ?? 1,
+      last_page:    pg?.lastPage  ?? 1,
+      per_page:     pg?.perPage   ?? raw.length,
+      total:        pg?.total     ?? raw.length,
+    },
+  }
+}
+
+export const restoreDeletedVehicles = async (ids: Array<string | number>): Promise<void> => {
+  await api.post('/admin/vehicles/deleted/restore', { ids })
+}
+
+export const permanentlyDeleteVehicles = async (ids: Array<string | number>): Promise<void> => {
+  await api.delete('/admin/vehicles/deleted/bulk', { data: { ids } })
 }
 
 export const getVehicle = async (id: string | number): Promise<Vehicle> => {
