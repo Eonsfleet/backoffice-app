@@ -19,7 +19,7 @@ const respond = (data: object) => vi.mocked(api.get).mockResolvedValue({ data: {
 } } })
 
 const show = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><FleetSummary /></QueryClientProvider>)
-const lastParams = () => vi.mocked(api.get).mock.lastCall?.[1]?.params
+const lastParams = () => vi.mocked(api.get).mock.lastCall?.[1]?.params as Record<string, unknown>
 
 describe('fleet summary', () => {
   beforeEach(() => { vi.mocked(api.get).mockReset(); window.history.replaceState(null, '', '/fleet-summary') })
