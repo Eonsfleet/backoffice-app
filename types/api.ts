@@ -148,6 +148,7 @@ export interface Device {
   has_fuel?: boolean
   last_packet_received_at: string | null   // last seen
   created_at: string
+  deleted_at?: string | null
   hardware?: Hardware | null
   organization: { id: string | number; name: string } | null
   vehicle: { id: string | number; plate_number: string } | null
@@ -428,6 +429,7 @@ export interface Vehicle {
   // status
   status: VehicleStatus
   created_at?: string
+  deleted_at?: string | null
   // relations
   organization: Pick<Organization, 'id' | 'name' | 'identifier'> | null
   driver?: { id: string | number; name: string; avatar?: string | null; assigned_date?: string } | null

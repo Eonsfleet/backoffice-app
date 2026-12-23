@@ -335,7 +335,7 @@ function DevicesTab() {
       <BulkRecordsTable
         selectionScope={JSON.stringify({ page, search: debouncedSearch, status })}
         actions={canManage ? [{ label: 'Delete selected devices', description: 'Remove the selected devices from the fleet using soft deletion. Their historical records are retained.', run: bulkDeleteDevices }] : []}
-        invalidateKeys={['devices', 'device-metrics', 'vehicles']}
+        invalidateKeys={['devices', 'deleted-devices', 'device-metrics', 'vehicles']}
         isFetching={isFetching}
         error={error}
         onRetry={() => void refetch()}
@@ -882,6 +882,7 @@ export default function DevicesPage() {
         title="Devices"
         description="Manage GPS tracking devices and hardware models"
         icon={Cpu}
+        actions={<Button variant="outline" asChild><Link href="/devices/deleted"><Trash2 className="mr-2 h-4 w-4" />Deleted devices</Link></Button>}
       />
 
       <Tabs defaultValue={requestedTab === 'connectivity' ? 'connectivity' : 'devices'}>

@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo } from 'react'
-import { Download, Plus, Truck, Upload } from 'lucide-react'
+import Link from 'next/link'
+import { Download, Plus, Trash2, Truck, Upload } from 'lucide-react'
 
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { BulkRecordsTable } from '@/components/shared/BulkRecordsTable'
@@ -75,6 +76,9 @@ export function VehicleWorkspace() {
         icon={Truck}
         actions={
           <div className="flex gap-2">
+            <Button variant="outline" asChild>
+              <Link href="/vehicles/deleted"><Trash2 className="mr-2 h-4 w-4" /> Deleted vehicles</Link>
+            </Button>
             <Button variant="outline" onClick={() => panels.setExportOpen(true)} disabled={exportState.exporting}>
               <Download className="mr-2 h-4 w-4" />
               {exportState.exporting ? 'Exporting…' : 'Export CSV'}
@@ -94,7 +98,7 @@ export function VehicleWorkspace() {
       <BulkRecordsTable
         selectionScope={JSON.stringify({ page: filters.page, search: filters.search, status: filters.status, organization: filters.orgFilter })}
         actions={[{ label: 'Delete selected vehicles', description: 'Remove the selected vehicles from the fleet using soft deletion. Existing billing capacity release behavior applies.', run: bulkDeleteVehicles }]}
-        invalidateKeys={['vehicles', 'vehicle-metrics', 'organizations', 'subscribers']}
+        invalidateKeys={['vehicles', 'deleted-vehicles', 'vehicle-metrics', 'organizations', 'subscribers']}
         error={queries.vehicles.error}
         onRetry={() => void queries.vehicles.refetch()}
         data={data?.data ?? []}
