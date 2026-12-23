@@ -65,6 +65,32 @@ export const listDevices = async (
   }
 }
 
+export const listDeletedDevices = async (
+  params?: DeviceFilters
+): Promise<PaginatedResponse<Device>> => {
+  const { data } = await api.get('/admin/devices/deleted', { params })
+  const inner = data.data
+  const raw: RawDevice[] = inner?.devices ?? []
+  const pg = inner?.pagination
+  return {
+    data: raw.map(normalizeDevice),
+    meta: {
+      current_page: pg?.current   ?? 1,
+      last_page:    pg?.lastPage  ?? 1,
+      per_page:     pg?.perPage   ?? raw.length,
+      total:        pg?.total     ?? raw.length,
+    },
+  }
+}
+
+export const restoreDeletedDevices = async (ids: Array<string | number>): Promise<void> => {
+  await api.post('/admin/devices/deleted/restore', { ids })
+}
+
+export const permanentlyDeleteDevices = async (ids: Array<string | number>): Promise<void> => {
+  await api.delete('/admin/devices/deleted/bulk', { data: { ids } })
+}
+
 export const getDevice = async (id: string | number): Promise<Device> => {
   const { data } = await api.get(`/admin/devices/${id}`)
   return normalizeDevice(data.data)
