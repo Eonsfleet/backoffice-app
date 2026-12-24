@@ -13,6 +13,8 @@ import { SearchableSelect } from '@/components/ui/searchable-select'
 import { createUser } from '@/features/users/api'
 import { listOrganizations } from '@/features/organizations/api'
 import { listRoles } from '@/features/roles/api'
+import { assignableRoles } from '@/features/users/assignable-roles'
+import { useAuthStore } from '@/stores/auth.store'
 
 const createSchema = z.object({
   f_name:      z.string().min(1, 'Required'),
@@ -53,7 +55,8 @@ export function UserCreateForm({ onSuccess, onCancel, organization, role: fixedR
   })
 
   const orgOptions = (orgsData?.data ?? []).map((o) => ({ value: String(o.id), label: o.name }))
-  const roleOptions = (rolesData ?? []).map((r) => ({ value: r.name, label: r.name }))
+  const staffRole = useAuthStore(s => s.user?.role)
+  const roleOptions = assignableRoles(rolesData ?? [], staffRole).map((r) => ({ value: r.name, label: r.name }))
 
   const { register, handleSubmit, setValue, control, formState: { errors } } = useForm<CreateForm>({
     resolver: zodResolver(createSchema),

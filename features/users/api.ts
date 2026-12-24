@@ -274,3 +274,8 @@ export async function listDrivers(params: { q?: string; page: number; per_page: 
     meta: { current_page: inner.pagination.current, last_page: inner.pagination.lastPage, per_page: inner.pagination.perPage, total: inner.pagination.total },
   }
 }
+
+/** Super admins only; refused when the organization already has an active Owner. */
+export const appointFirstOwner = async (organizationId: string | number, userId: string | number): Promise<void> => {
+  await api.post(`/admin/organizations/${organizationId}/first-owner`, { user_id: Number(userId) })
+}

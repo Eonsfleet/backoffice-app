@@ -13,6 +13,8 @@ import { SearchableSelect } from '@/components/ui/searchable-select'
 import { updateUser } from '@/features/users/api'
 import { listOrganizations } from '@/features/organizations/api'
 import { listRoles } from '@/features/roles/api'
+import { assignableRoles } from '@/features/users/assignable-roles'
+import { useAuthStore } from '@/stores/auth.store'
 import type { TenantUser } from '@/types/api'
 
 const editSchema = z.object({
@@ -50,7 +52,8 @@ export function UserEditForm({
   })
 
   const orgOptions  = (orgsData?.data ?? []).map((o) => ({ value: String(o.id), label: o.name }))
-  const roleOptions = (rolesData ?? []).map((r) => ({ value: r.name, label: r.name }))
+  const staffRole = useAuthStore(s => s.user?.role)
+  const roleOptions = assignableRoles(rolesData ?? [], staffRole, user.role).map((r) => ({ value: r.name, label: r.name }))
 
   const [firstName, ...rest] = user.name.split(' ')
   const lastName = rest.join(' ')
@@ -86,7 +89,11 @@ export function UserEditForm({
       toast.success('User updated')
       onSuccess()
     },
-    onError: () => toast.error('Failed to update user'),
+    onError: (err) => {
+      // Show the API's reason (e.g. why a role change was refused).
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(msg ?? 'Failed to update user')
+    },
   })
 
   return (
