@@ -11,9 +11,11 @@ import { toast } from 'sonner'
 import { type ColumnDef } from '@tanstack/react-table'
 import { format, formatDistanceToNow } from 'date-fns'
 import {
+  Crown,
   Users, Search, MoreHorizontal, Eye, Pencil, Trash2,
   UserCheck, UserX, TrendingUp, Plus,
   KeyRound, Download, Upload, MailPlus,
+  Ban,
 } from 'lucide-react'
 
 import { PageHeader }   from '@/components/shared/PageHeader'
@@ -41,12 +43,13 @@ import { SearchableSelect } from '@/components/ui/searchable-select'
 
 import {
   listUsers, getUserMetrics, deactivateUser, activateUser, resendInvite, deleteUser, bulkDeleteUsers,
-  exportUsers, importUsers, downloadUserTemplate,
+  exportUsers, importUsers, downloadUserTemplate, appointFirstOwner, suspendUser,
 } from '@/features/users/api'
 import { listOrganizations } from '@/features/organizations/api'
 import { UserCreateForm } from '@/features/users/components/UserCreateForm'
 import { UserEditForm }   from '@/features/users/components/UserEditForm'
 import { UserDetail }     from '@/features/users/components/UserDetail'
+import { useAuthStore } from '@/stores/auth.store'
 import { ImportProgress } from '@/features/imports/components/ImportProgress'
 import { ImportInstructions } from '@/features/imports/components/ImportInstructions'
 
@@ -204,6 +207,40 @@ function TenantUsersTab() {
     onError: () => toast.error('Failed to delete user'),
   })
 
+  const superAdmin = useAuthStore(s => s.user?.role === 'super_admin')
+  const [ownerTarget, setOwnerTarget] = useState<TenantUser | null>(null)
+  const appointOwnerMutation = useMutation({
+    mutationFn: (u: TenantUser) => appointFirstOwner(u.organization!.id, u.id),
+    onSuccess: async (_, u) => {
+      await qc.invalidateQueries({ queryKey: ['users'] })
+      toast.success(`${u.name} is now the Owner of ${u.organization!.name}`)
+      setOwnerTarget(null)
+    },
+    onError: (err) => {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(msg ?? 'Could not appoint the Owner')
+    },
+  })
+
+  // The staff roles the server trusts with a customer's privileged accounts.
+  const canSuspend = useAuthStore(s => ['super_admin', 'superadmin', 'support'].includes(s.user?.role ?? ''))
+  const [suspendTarget, setSuspendTarget] = useState<TenantUser | null>(null)
+  const suspendMutation = useMutation({
+    mutationFn: (u: TenantUser) => suspendUser(u.id),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['users'] }),
+        qc.invalidateQueries({ queryKey: ['user-metrics'] }),
+      ])
+      toast.success('User suspended')
+      setSuspendTarget(null)
+    },
+    onError: (err) => {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(msg ?? 'Could not suspend the user')
+    },
+  })
+
   const columns: ColumnDef<TenantUser, unknown>[] = [
     {
       id: 'user',
@@ -295,10 +332,20 @@ function TenantUsersTab() {
                   <MailPlus className="mr-2 h-4 w-4" /> Resend invite
                 </DropdownMenuItem>
               )}
+              {superAdmin && u.organization && u.status === 'active' && u.role !== 'owner' && (
+                <DropdownMenuItem onClick={() => setOwnerTarget(u)}>
+                  <Crown className="mr-2 h-4 w-4" /> Appoint as first Owner
+                </DropdownMenuItem>
+              )}
+              {canSuspend && u.status === 'active' && (
+                <DropdownMenuItem onClick={() => setSuspendTarget(u)}>
+                  <Ban className="mr-2 h-4 w-4" /> Suspend
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => toggleStatusMutation.mutate(u)}>
                 {u.status === 'active'
                   ? <><UserX className="mr-2 h-4 w-4" /> Deactivate</>
-                  : <><UserCheck className="mr-2 h-4 w-4" /> Activate</>
+                  : <><UserCheck className="mr-2 h-4 w-4" /> {u.status === 'suspended' ? 'Reinstate' : 'Activate'}</>
                 }
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -398,6 +445,28 @@ function TenantUsersTab() {
           <UserEditForm user={editUser} onSuccess={() => setEditUser(null)} onCancel={() => setEditUser(null)} />
         )}
       </SlideOver>
+
+      {suspendTarget && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => !o && setSuspendTarget(null)}
+          title="Suspend user"
+          description={`Suspend ${suspendTarget.name}? They are signed out and cannot sign in until reinstated.`}
+          confirmLabel="Suspend"
+          onConfirm={() => suspendMutation.mutateAsync(suspendTarget)}
+        />
+      )}
+
+      {ownerTarget?.organization && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => !o && setOwnerTarget(null)}
+          title="Appoint first Owner"
+          description={`Make ${ownerTarget.name} the Owner of ${ownerTarget.organization.name}? This replaces their current role, and only an Owner can change it afterwards. It is refused if the organization already has an active Owner.`}
+          confirmLabel="Appoint Owner"
+          onConfirm={() => appointOwnerMutation.mutateAsync(ownerTarget)}
+        />
+      )}
 
       {/* Delete */}
       {deleteTarget && (
