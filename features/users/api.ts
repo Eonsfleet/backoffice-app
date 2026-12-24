@@ -134,6 +134,11 @@ export const deactivateUser = async (id: string | number): Promise<void> => {
   await api.patch(`/admin/users/${id}`, { status: 'inactive' })
 }
 
+/** Locks the account. Only some staff roles may do this to an Owner or Administrator. */
+export const suspendUser = async (id: string | number): Promise<void> => {
+  await api.patch(`/admin/users/${id}`, { status: 'suspended' })
+}
+
 export const activateUser = async (id: string | number): Promise<void> => {
   await api.patch(`/admin/users/${id}`, { status: 'active' })
 }
