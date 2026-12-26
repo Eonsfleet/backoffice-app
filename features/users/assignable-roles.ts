@@ -2,8 +2,8 @@
 const MAY_ASSIGN_ADMINISTRATOR = ['super_admin', 'superadmin', 'support']
 
 /**
- * Customer roles this staff member may pick. Owner is only given by the
- * "first Owner" action. A user's current role stays listed so the form can show it.
+ * Customer roles this staff member may pick. Owner is retired and never offered.
+ * A user's current role stays listed so the form can show it.
  */
 export function assignableRoles<T extends { name: string }>(roles: T[], staffRole?: string, currentRole?: string): T[] {
   return roles.filter((r) => {

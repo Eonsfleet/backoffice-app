@@ -146,7 +146,7 @@ export default function OrganizationsPage() {
     },
     {
       id: 'owner',
-      header: 'Owner',
+      header: 'Administrator',
       cell: ({ row }) => {
         const org = row.original
         return (
