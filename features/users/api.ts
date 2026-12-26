@@ -134,7 +134,7 @@ export const deactivateUser = async (id: string | number): Promise<void> => {
   await api.patch(`/admin/users/${id}`, { status: 'inactive' })
 }
 
-/** Locks the account. Only some staff roles may do this to an Owner or Administrator. */
+/** Locks the account. Only some staff roles may do this to an Administrator. */
 export const suspendUser = async (id: string | number): Promise<void> => {
   await api.patch(`/admin/users/${id}`, { status: 'suspended' })
 }
@@ -280,7 +280,7 @@ export async function listDrivers(params: { q?: string; page: number; per_page: 
   }
 }
 
-/** Super admins only; refused when the organization already has an active Owner. */
-export const appointFirstOwner = async (organizationId: string | number, userId: string | number): Promise<void> => {
-  await api.post(`/admin/organizations/${organizationId}/first-owner`, { user_id: Number(userId) })
+/** Super admins and support; refused when the organization already has an active Administrator. */
+export const appointAdministrator = async (organizationId: string | number, userId: string | number, reason: string): Promise<void> => {
+  await api.post(`/admin/organizations/${organizationId}/appoint-administrator`, { user_id: Number(userId), reason })
 }

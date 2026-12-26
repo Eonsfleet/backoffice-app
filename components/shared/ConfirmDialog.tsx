@@ -17,6 +17,9 @@ interface ConfirmDialogProps {
   confirmLabel?: string
   onConfirm: () => void | Promise<void>
   variant?: 'destructive' | 'default'
+  /** Extra input the action needs, shown above the buttons. */
+  children?: React.ReactNode
+  confirmDisabled?: boolean
 }
 
 export function ConfirmDialog({
@@ -27,6 +30,8 @@ export function ConfirmDialog({
   confirmLabel = 'Confirm',
   onConfirm,
   variant = 'destructive',
+  children,
+  confirmDisabled = false,
 }: ConfirmDialogProps) {
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -51,13 +56,14 @@ export function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         {failed && <p role="alert" className="text-sm text-status-error">The action failed. Your selection is preserved. Try again or cancel.</p>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={loading}>Cancel</AlertDialogCancel>
           <Button
             variant={variant}
             onClick={handleConfirm}
-            disabled={loading}
+            disabled={loading || confirmDisabled}
           >
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {confirmLabel}

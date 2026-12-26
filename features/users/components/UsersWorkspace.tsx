@@ -22,6 +22,7 @@ import { PageHeader }   from '@/components/shared/PageHeader'
 import { DataTable }    from '@/components/shared/DataTable'
 import { StatusBadge }  from '@/components/shared/StatusBadge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { Textarea } from '@/components/ui/textarea'
 import { SlideOver }    from '@/components/shared/SlideOver'
 import { KpiCard }      from '@/components/shared/KpiCard'
 import { Button }       from '@/components/ui/button'
@@ -43,7 +44,7 @@ import { SearchableSelect } from '@/components/ui/searchable-select'
 
 import {
   listUsers, getUserMetrics, deactivateUser, activateUser, resendInvite, deleteUser, bulkDeleteUsers,
-  exportUsers, importUsers, downloadUserTemplate, appointFirstOwner, suspendUser,
+  exportUsers, importUsers, downloadUserTemplate, appointAdministrator, suspendUser,
 } from '@/features/users/api'
 import { listOrganizations } from '@/features/organizations/api'
 import { UserCreateForm } from '@/features/users/components/UserCreateForm'
@@ -207,23 +208,22 @@ function TenantUsersTab() {
     onError: () => toast.error('Failed to delete user'),
   })
 
-  const superAdmin = useAuthStore(s => s.user?.role === 'super_admin')
-  const [ownerTarget, setOwnerTarget] = useState<TenantUser | null>(null)
-  const appointOwnerMutation = useMutation({
-    mutationFn: (u: TenantUser) => appointFirstOwner(u.organization!.id, u.id),
+  // The staff roles the server trusts with a customer's privileged accounts.
+  const canSuspend = useAuthStore(s => ['super_admin', 'superadmin', 'support'].includes(s.user?.role ?? ''))
+  const [adminTarget, setAdminTarget] = useState<TenantUser | null>(null)
+  const [adminReason, setAdminReason] = useState('')
+  const appointAdminMutation = useMutation({
+    mutationFn: (u: TenantUser) => appointAdministrator(u.organization!.id, u.id, adminReason.trim()),
     onSuccess: async (_, u) => {
       await qc.invalidateQueries({ queryKey: ['users'] })
-      toast.success(`${u.name} is now the Owner of ${u.organization!.name}`)
-      setOwnerTarget(null)
+      toast.success(`${u.name} is now an Administrator of ${u.organization!.name}`)
+      setAdminTarget(null)
     },
     onError: (err) => {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
-      toast.error(msg ?? 'Could not appoint the Owner')
+      toast.error(msg ?? 'Could not appoint the Administrator')
     },
   })
-
-  // The staff roles the server trusts with a customer's privileged accounts.
-  const canSuspend = useAuthStore(s => ['super_admin', 'superadmin', 'support'].includes(s.user?.role ?? ''))
   const [suspendTarget, setSuspendTarget] = useState<TenantUser | null>(null)
   const suspendMutation = useMutation({
     mutationFn: (u: TenantUser) => suspendUser(u.id),
@@ -332,9 +332,9 @@ function TenantUsersTab() {
                   <MailPlus className="mr-2 h-4 w-4" /> Resend invite
                 </DropdownMenuItem>
               )}
-              {superAdmin && u.organization && u.status === 'active' && u.role !== 'owner' && (
-                <DropdownMenuItem onClick={() => setOwnerTarget(u)}>
-                  <Crown className="mr-2 h-4 w-4" /> Appoint as first Owner
+              {canSuspend && u.organization && u.status === 'active' && u.role !== 'administrator' && u.role !== 'owner' && (
+                <DropdownMenuItem onClick={() => { setAdminReason(''); setAdminTarget(u) }}>
+                  <Crown className="mr-2 h-4 w-4" /> Appoint as Administrator
                 </DropdownMenuItem>
               )}
               {canSuspend && u.status === 'active' && (
@@ -457,15 +457,21 @@ function TenantUsersTab() {
         />
       )}
 
-      {ownerTarget?.organization && (
+      {adminTarget?.organization && (
         <ConfirmDialog
           open
-          onOpenChange={(o) => !o && setOwnerTarget(null)}
-          title="Appoint first Owner"
-          description={`Make ${ownerTarget.name} the Owner of ${ownerTarget.organization.name}? This replaces their current role, and only an Owner can change it afterwards. It is refused if the organization already has an active Owner.`}
-          confirmLabel="Appoint Owner"
-          onConfirm={() => appointOwnerMutation.mutateAsync(ownerTarget)}
-        />
+          onOpenChange={(o) => !o && setAdminTarget(null)}
+          title="Appoint Administrator"
+          description={`Make ${adminTarget.name} an Administrator of ${adminTarget.organization.name}? This replaces their current role. It is refused if the organization already has an active Administrator.`}
+          confirmLabel="Appoint Administrator"
+          confirmDisabled={!adminReason.trim()}
+          onConfirm={() => appointAdminMutation.mutateAsync(adminTarget)}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="appoint-reason">Reason (recorded in the audit log)</Label>
+            <Textarea id="appoint-reason" maxLength={500} value={adminReason} onChange={(e) => setAdminReason(e.target.value)} />
+          </div>
+        </ConfirmDialog>
       )}
 
       {/* Delete */}
