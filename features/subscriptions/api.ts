@@ -350,7 +350,7 @@ export const downloadInvoice = async (id: string | number): Promise<void> => {
 export const assignOrganizationPlan = async (
   organizationId: string | number,
   planId: string | number,
-  billingCycle: 'monthly' | 'yearly' = 'monthly',
+  billingCycle: 'monthly' | 'quarterly' | 'yearly' = 'monthly',
   assetCount?: number
 ): Promise<{ subscription_id: number; vehicle_count?: number; invoice_number?: string }> => {
   const { data } = await api.post(
@@ -462,7 +462,7 @@ export interface ImportLegacyAssetsPayload {
     driver_email?: string
   }>
   plan_id?: string | number
-  billing_cycle?: 'monthly' | 'yearly'
+  billing_cycle?: 'monthly' | 'quarterly' | 'yearly'
   unit_price_override_minor?: number
 }
 

@@ -288,13 +288,13 @@ function ChangePlanPanel({
   currentPlanId?: number
   currentPlanName?: string
   vehicleCount?: number
-  billingCycle?: 'monthly' | 'yearly'
+  billingCycle?: 'monthly' | 'quarterly' | 'yearly'
   onDone: () => void
 }) {
   const qc = useQueryClient()
   const isAssign = !subscriptionId
   const [planId, setPlanId] = useState(String(currentPlanId ?? ''))
-  const [cycle, setCycle] = useState<'monthly' | 'yearly'>(billingCycle ?? 'monthly')
+  const [cycle, setCycle] = useState<'monthly' | 'quarterly' | 'yearly'>(billingCycle ?? 'monthly')
   // Slots to buy up front. Only meaningful when the org owns no assets yet —
   // an org that already has vehicles is billed for exactly those.
   const [assetCount, setAssetCount] = useState('0')
@@ -385,11 +385,12 @@ function ChangePlanPanel({
           <Label>Billing Cycle</Label>
           <Select
             value={cycle}
-            onValueChange={(value) => setCycle(value as 'monthly' | 'yearly')}
+            onValueChange={(value) => setCycle(value as 'monthly' | 'quarterly' | 'yearly')}
           >
             <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="monthly">Monthly</SelectItem>
+              <SelectItem value="quarterly">Quarterly</SelectItem>
               <SelectItem value="yearly">Yearly</SelectItem>
             </SelectContent>
           </Select>
@@ -740,7 +741,7 @@ export function OrgDetailView({ id }: { id: string }) {
             subscriptionId={org.current_plan?.id}
             currentPlanId={org.current_plan?.plan?.id}
             currentPlanName={org.current_plan?.plan?.name}
-            billingCycle={org.current_plan?.billing_cycle as 'monthly' | 'yearly' | undefined}
+            billingCycle={org.current_plan?.billing_cycle as 'monthly' | 'quarterly' | 'yearly' | undefined}
             vehicleCount={org.total_vehicles ?? org.vehicle_count}
             onDone={() => setPlanOpen(false)}
           />

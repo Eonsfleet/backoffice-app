@@ -74,6 +74,7 @@ const EDIT_STATUS_OPTIONS: Array<{ value: SubStatus; label: string }> = [
 const CYCLE_OPTIONS = [
   { value: 'all',     label: 'All Cycles' },
   { value: 'monthly', label: 'Monthly' },
+  { value: 'quarterly', label: 'Quarterly' },
   { value: 'yearly',  label: 'Yearly' },
 ]
 
@@ -302,7 +303,7 @@ function LegacyAssetUploadForm({
   onSubmit: (payload: {
     vehicles: LegacyVehicleInput[]
     plan_id?: string | number
-    billing_cycle?: 'monthly' | 'yearly'
+    billing_cycle?: 'monthly' | 'quarterly' | 'yearly'
   }) => void
 }) {
   const [rows, setRows] = useState<ParsedRow[] | null>(null)
@@ -462,7 +463,7 @@ function LegacyAssetUploadForm({
             onSubmit({
               vehicles: rows.map((r) => r.data),
               plan_id: planId || undefined,
-              billing_cycle: (billingCycle || undefined) as 'monthly' | 'yearly' | undefined,
+              billing_cycle: (billingCycle || undefined) as 'monthly' | 'quarterly' | 'yearly' | undefined,
             })
           }
         >
@@ -1169,7 +1170,7 @@ export default function SubscribersPage() {
       payload,
     }: {
       sub: Subscription
-      payload: { vehicles: LegacyVehicleInput[]; plan_id?: string | number; billing_cycle?: 'monthly' | 'yearly' }
+      payload: { vehicles: LegacyVehicleInput[]; plan_id?: string | number; billing_cycle?: 'monthly' | 'quarterly' | 'yearly' }
     }) => importLegacyAssets(sub.organization.id, payload),
     onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ['subscribers'] })

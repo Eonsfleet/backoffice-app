@@ -76,7 +76,7 @@ export interface OrganizationPayload {
   slug?: string
   billing_type?: 'poc' | 'production'
   plan_id?: number
-  billing_cycle?: 'monthly' | 'yearly'
+  billing_cycle?: 'monthly' | 'quarterly' | 'yearly'
   evaluation_days?: number
 }
 
