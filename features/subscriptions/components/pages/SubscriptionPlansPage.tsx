@@ -28,6 +28,11 @@ function fmt(value: number) {
   return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(value)
 }
 
+function assetPrice(plan: SubscriptionPlan, value?: number) {
+  if (plan.has_custom_pricing) return 'Custom'
+  return value ? fmt(value) : '—'
+}
+
 function planState(plan: SubscriptionPlan) {
   if (!plan.is_active) return { label: 'Inactive', className: 'bg-muted text-muted-foreground', rail: 'bg-muted-foreground/30' }
   if (!plan.is_public) return { label: 'Admin only', className: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', rail: 'bg-slate-500' }
@@ -248,14 +253,18 @@ export default function PlansPage() {
               </CardHeader>
 
               <CardContent className="flex flex-1 flex-col gap-4">
-                <div className="grid gap-3 rounded-lg border bg-muted/20 p-3 min-[380px]:grid-cols-2">
+                <div className="grid gap-3 rounded-lg border bg-muted/20 p-3 min-[380px]:grid-cols-3">
                   <div>
                     <p className="text-[11px] uppercase text-muted-foreground">Monthly asset</p>
-                    <p className="text-lg font-bold tabular-nums">{fmt(plan.price_monthly)}</p>
+                    <p className="text-base font-bold tabular-nums">{assetPrice(plan, plan.vehicle_price_monthly)}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] uppercase text-muted-foreground">Quarterly asset</p>
+                    <p className="text-base font-bold tabular-nums">{assetPrice(plan, plan.vehicle_price_quarterly)}</p>
                   </div>
                   <div>
                     <p className="text-[11px] uppercase text-muted-foreground">Yearly asset</p>
-                    <p className="text-lg font-bold tabular-nums">{fmt(plan.price_yearly)}</p>
+                    <p className="text-base font-bold tabular-nums">{assetPrice(plan, plan.vehicle_price_yearly)}</p>
                   </div>
                 </div>
 
