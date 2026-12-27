@@ -92,7 +92,7 @@ export function OrgFormSlideOver({ open, onOpenChange, org }: OrgFormSlideOverPr
         country:      org.country ?? '',
         slug:         org.slug ?? '',
         plan_id:     String(org.current_plan?.plan?.id ?? ''),
-        billing_cycle: (org.current_plan?.billing_cycle as 'monthly' | 'yearly') ?? 'monthly',
+        billing_cycle: (org.current_plan?.billing_cycle as 'monthly' | 'quarterly' | 'yearly') ?? 'monthly',
         billing_type: 'poc', evaluation_days: 30,
       })
     } else {
@@ -260,6 +260,7 @@ export function OrgFormSlideOver({ open, onOpenChange, org }: OrgFormSlideOverPr
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="monthly">Monthly</SelectItem>
+                    <SelectItem value="quarterly">Quarterly</SelectItem>
                     <SelectItem value="yearly">Yearly</SelectItem>
                   </SelectContent>
                 </Select>

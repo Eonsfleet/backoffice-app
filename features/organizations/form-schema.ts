@@ -24,7 +24,7 @@ export const organizationEditSchema = organizationDetailsSchema.extend({
 export const organizationCreateSchema =organizationDetailsSchema.extend({
   plan_id: z.string().regex(/^[1-9]\d*$/, 'Plan is required'),
   billing_type: z.enum(['poc', 'production']),
-  billing_cycle: z.enum(['monthly', 'yearly']).optional(),
+  billing_cycle: z.enum(['monthly', 'quarterly', 'yearly']).optional(),
   evaluation_days: z.coerce.number().optional(),
 }).superRefine((values, ctx) => {
   if (values.billing_type === 'poc') {
@@ -33,7 +33,7 @@ export const organizationCreateSchema =organizationDetailsSchema.extend({
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['evaluation_days'], message: 'POC period must be a whole number from 15 to 30 days' })
     }
   } else if (!values.billing_cycle) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['billing_cycle'], message: 'Choose monthly or yearly billing' })
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['billing_cycle'], message: 'Choose a billing cycle' })
   }
 })
 

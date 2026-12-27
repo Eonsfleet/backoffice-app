@@ -181,6 +181,10 @@ export interface SubscriptionPlan {
   description?: string
   price_monthly: number
   price_yearly: number
+  // Per-asset price in naira, from the admin plan API
+  vehicle_price_monthly?: number
+  vehicle_price_quarterly?: number
+  vehicle_price_yearly?: number
   // Per-asset pricing (kobo)
   vehicle_price_monthly_kobo?: number
   vehicle_price_yearly_kobo?: number
