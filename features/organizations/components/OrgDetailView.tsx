@@ -46,6 +46,7 @@ import {
 import { listPlans, changeOrganizationPlan, assignOrganizationPlan } from '@/features/subscriptions/api'
 import { OrgConnectivityPanel } from '@/features/connectivity/components/OrgConnectivityPanel'
 import { OrgPerformanceTab } from '@/features/organizations/components/OrgPerformanceTab'
+import { ExtendTrial } from '@/features/organizations/components/ExtendTrial'
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -661,6 +662,7 @@ export function OrgDetailView({ id }: { id: string }) {
                     <CreditCard className="mr-2 h-3.5 w-3.5" />
                     {org.current_plan?.id ? 'Change Plan' : 'Assign Plan'}
                   </Button>
+                  <ExtendTrial org={org} />
                   <Button
                     variant="outline"
                     className="w-full justify-start"

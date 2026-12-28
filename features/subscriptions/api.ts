@@ -370,6 +370,13 @@ export const changeOrganizationPlan = async (
   })
 }
 
+export const extendFreeTrial = async (
+  organizationId: string | number,
+  payload: { days: number; reason: string }
+): Promise<void> => {
+  await api.post(`/admins/billing/organizations/${organizationId}/trial/extend`, payload)
+}
+
 export const extendPocSubscription = async (
   organizationId: string | number,
   extraDays: number
