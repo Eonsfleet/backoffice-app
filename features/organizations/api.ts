@@ -42,12 +42,18 @@ const flattenAddress = (org: Record<string, unknown>): Organization => {
 }
 
 /** Unwrap the `{ id, attributes, relationships }` envelope a single resource returns. */
+// The API sends the owner as an object; the screens read flat fields.
+const flattenOwner = (org: Organization): Organization => {
+  const owner = (org as Organization & { owner?: { name?: string; email?: string } | null }).owner
+  return owner ? { ...org, owner_name: owner.name, owner_email: owner.email } : org
+}
+
 const unwrapOrganization = (o: Record<string, unknown> | null | undefined): Organization => {
   if (!o) return o as unknown as Organization
   const flat = o.attributes
     ? { id: o.id, ...(o.attributes as object), ...((o.relationships as object) ?? {}) }
     : o
-  return flattenAddress(flat as Record<string, unknown>)
+  return flattenOwner(flattenAddress(flat as Record<string, unknown>))
 }
 
 export interface OrgFilters {

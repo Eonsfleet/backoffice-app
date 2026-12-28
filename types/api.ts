@@ -94,6 +94,8 @@ export interface Organization {
     trial_ends_at?: string | null
     /** Assets the organization may onboard while in trial; null when uncapped. */
     trial_asset_limit?: number | null
+    /** Present only for a trial the customer started; staff may extend it once. */
+    free_trial?: { active: boolean; ends_at: string | null; extended: boolean } | null
     plan: {
       id: number
       name: string
